@@ -38,11 +38,24 @@ test('donor creates and publishes a listing', async ({ page }) => {
   await expect(listing.getByText('PUBLISHED')).toBeVisible();
 
   await logout(page);
+  await expect(page.locator('li', { hasText: title })).toHaveCount(0);
 });
 
 test('NGO signs in and sees deterministic matches', async ({ page }) => {
   await login(page, ngoEmail);
   await expect(page.getByRole('heading', { name: 'Deterministic Ranked Matches' })).toBeVisible();
+  await logout(page);
+});
+
+test('session refresh after reload keeps tokens out of persistent storage', async ({ page }) => {
+  await login(page, donorEmail);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Your Donor Listings' })).toBeVisible();
+
+  const localStorageLength = await page.evaluate(() => window.localStorage.length);
+  const sessionStorageLength = await page.evaluate(() => window.sessionStorage.length);
+  expect(localStorageLength).toBe(0);
+  expect(sessionStorageLength).toBe(0);
   await logout(page);
 });
 

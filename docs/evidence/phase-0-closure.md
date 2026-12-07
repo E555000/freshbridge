@@ -36,6 +36,7 @@ Current verification totals:
 - ESLint: 0 errors
 - Strict TypeScript checks: all workspaces pass
 - Automated tests: 52/52 pass
+- Playwright E2E tests: 4/4 pass
 - Live workflow checks: 40/40 pass
 - `npm audit`: 0 vulnerabilities
 - Compose services: db, api, mcp, nginx all healthy

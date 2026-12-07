@@ -126,6 +126,20 @@ export function NgoBrowseDashboard() {
         )}
       </section>
 
+      <section
+        aria-labelledby="agent-preview-heading"
+        style={{ border: '1px dashed #a1a1aa', borderRadius: 8, padding: '1rem', marginBottom: '1.5rem' }}
+      >
+        <h3 id="agent-preview-heading">Agent Preview</h3>
+        <p style={{ margin: '0.25rem 0', fontSize: '0.9rem' }}>
+          The in-app Agent will recommend surplus, inspect capacity, and prepare a split plan. Writes
+          will remain disabled until the Phase 10 backend confirmation contract is implemented.
+        </p>
+        <button type="button" aria-disabled="true" disabled>
+          Ask Agent (Phase 10)
+        </button>
+      </section>
+
       <section aria-labelledby="ngo-matches-heading" style={{ marginBottom: '1.5rem' }}>
         <h3 id="ngo-matches-heading">Deterministic Ranked Matches</h3>
         {matchesQuery.isLoading && <p>Computing deterministic matches...</p>}
