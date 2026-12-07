@@ -32,3 +32,9 @@ No `package.json`, application source code, database migrations, Dockerfiles, or
 - Six team member names for lead assignments in `docs/CONTRIBUTION_LOG.md`.
 - AWS Learner Lab region, VPC/subnet/EC2 IDs, and public DNS domain for Phase 12+.
 - LLM provider/model selection for Phase 10.
+
+## 5. Closure
+
+Phase 0 was closed on 2026-12-07 by explicit team instruction. Individual student names were deferred to final submission and were not treated as a Phase 0 technical blocker. The accepted decisions and closure evidence are recorded in [phase-0-closure.md](../evidence/phase-0-closure.md).
+
+Outcome: **PASS — ready for Phase 7.**

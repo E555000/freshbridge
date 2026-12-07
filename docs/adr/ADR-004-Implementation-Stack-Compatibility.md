@@ -1,8 +1,8 @@
 # ADR-004 — Phase 0–6 Implementation Stack Compatibility
 
-- **Status:** Adopted for local implementation; final team sign-off pending
+- **Status:** Accepted — team instruction, 7 December 2026
 - **Date:** 7 December 2026
-- **Authority:** `IMPLEMENTATION_PLAN.md` Section 2 and observed local toolchain
+- **Authority:** `IMPLEMENTATION_PLAN.md` Section 2, observed local toolchain, and the team’s Phase 0 closure instruction
 
 ## Context
 
@@ -21,11 +21,11 @@ Use the following versions for the completed Phase 0–6 implementation:
 | Express | 5.3.x | 5.3.0 | Matches the plan. |
 | Zod | 4.x | 4.6.7 | Upgraded to the patched 4.x release; runtime audit is clean. |
 | PostgreSQL | 18.7 | `postgres:18-alpine` | Exact patch/digest pinning is deferred to Phase 11 hardening. |
-| Vitest | Current supported line | 5.1.2 | All 45 tests pass with the patched release. |
+| Vitest | Current supported line | 5.1.2 | All 47 tests pass with the patched release. |
 
 ## Consequences
 
 - The implementation is internally consistent and all current checks pass.
-- The team must either accept these versions for deployment or schedule a controlled upgrade before Phase 12.
+- The team accepted these versions for the Phase 0–6 implementation and the start of Phase 7.
 - Docker image digests and exact PostgreSQL patch tags must be recorded during Phase 11/12.
 - Opportunistic dependency upgrades remain prohibited during feature work.

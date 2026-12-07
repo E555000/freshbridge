@@ -1,6 +1,6 @@
 # ADR-001 — JWT-based API Authentication
 
-- **Status:** Proposed for team approval
+- **Status:** Accepted — team instruction, 7 December 2026
 - **Date:** 30 November 2026
 - **Decision owner:** Identity & Storage Lead, with Architect review
 - **Supersedes:** Session-only browser authentication wording in FreshBridge Baseline v2.0

@@ -146,5 +146,5 @@ The default Compose secret bind path was corrected from `./secrets` to `../secre
 ## 6. Verifier and follow-up
 
 - **Verifier:** Claude Code on behalf of the FreshBridge team.
-- **Follow-up:** Phase 0 remains `IN_PROGRESS` only because the six named team owners and human JWT/stack approval are external decisions.
+- **Follow-up:** Phase 0 was subsequently closed as `PASS` by explicit team instruction; individual student names are deferred to final submission. Closure evidence: [phase-0-closure.md](../evidence/phase-0-closure.md).
 - No AWS resources were created or modified during this record.
