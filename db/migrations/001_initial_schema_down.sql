@@ -1,0 +1,30 @@
+-- FreshBridge Initial Schema Rollback
+-- Executes the reverse of 001_initial_schema.sql on a dedicated database only.
+
+DROP TABLE IF EXISTS mcp_tool_invocations;
+DROP TABLE IF EXISTS mcp_access_tokens;
+DROP TABLE IF EXISTS confirmation_references;
+DROP TABLE IF EXISTS allocation_plan_items;
+DROP TABLE IF EXISTS allocation_plans;
+DROP TABLE IF EXISTS ai_agent_runs;
+DROP TABLE IF EXISTS traceability_events;
+DROP TABLE IF EXISTS receipt_confirmations;
+DROP TABLE IF EXISTS handover_confirmations;
+DROP TABLE IF EXISTS reservations;
+DROP TABLE IF EXISTS match_factors;
+DROP TABLE IF EXISTS match_recommendations;
+DROP TABLE IF EXISTS listing_media;
+DROP TABLE IF EXISTS media_objects;
+DROP TABLE IF EXISTS listings;
+DROP TABLE IF EXISTS category_capacity;
+DROP TABLE IF EXISTS recipient_capabilities;
+DROP TABLE IF EXISTS refresh_tokens;
+DROP TABLE IF EXISTS auth_sessions;
+DROP TABLE IF EXISTS organization_verifications;
+DROP TABLE IF EXISTS memberships;
+DROP TABLE IF EXISTS organizations;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS food_categories;
+DROP TABLE IF EXISTS food_policy_versions;
+DROP TABLE IF EXISTS service_area_adjacencies;
+DROP TABLE IF EXISTS service_areas;

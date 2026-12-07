@@ -1,0 +1,31 @@
+{
+  "name": "freshbridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=packages/config --workspace=packages/contracts && npm run build --workspace=apps/api --workspace=apps/mcp --workspace=apps/web",
+    "typecheck": "npm run build --workspace=packages/config --workspace=packages/contracts && npm run typecheck --workspace=apps/api --workspace=apps/mcp --workspace=apps/web",
+    "lint": "eslint apps packages",
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm run dev --workspace=@freshbridge/api",
+    "dev:mcp": "npm run dev --workspace=@freshbridge/mcp",
+    "dev:web": "npm run dev --workspace=@freshbridge/web",
+    "db:migrate": "docker compose -f infra/compose.yaml cp db/migrations/001_initial_schema.sql db:/tmp/001_initial_schema.sql && docker compose -f infra/compose.yaml exec -T db psql -U freshbridge -d freshbridge -v ON_ERROR_STOP=1 -f /tmp/001_initial_schema.sql",
+    "db:rollback": "docker compose -f infra/compose.yaml cp db/migrations/001_initial_schema_down.sql db:/tmp/001_initial_schema_down.sql && docker compose -f infra/compose.yaml exec -T db psql -U freshbridge -d freshbridge -v ON_ERROR_STOP=1 -f /tmp/001_initial_schema_down.sql",
+    "db:seed": "docker compose -f infra/compose.yaml cp db/seeds/seed.sql db:/tmp/seed.sql && docker compose -f infra/compose.yaml exec -T db psql -U freshbridge -d freshbridge -v ON_ERROR_STOP=1 -f /tmp/seed.sql",
+    "verify:local": "node scripts/verify-phase1-6.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.21.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^9.21.0",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.0",
+    "vitest": "^5.1.2"
+  }
+}

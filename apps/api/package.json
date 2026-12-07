@@ -1,0 +1,35 @@
+{
+  "name": "@freshbridge/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "tsx watch src/server.ts",
+    "start": "node dist/server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@freshbridge/config": "0.1.0",
+    "@freshbridge/contracts": "0.1.0",
+    "argon2": "^0.43.1",
+    "cookie-parser": "^1.4.7",
+    "express": "^5.0.1",
+    "express-rate-limit": "^7.5.1",
+    "helmet": "^8.0.0",
+    "jose": "^6.2.19",
+    "pg": "^8.14.1",
+    "pino": "^9.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.0",
+    "@types/pg": "^8.11.11",
+    "@types/supertest": "^6.0.2",
+    "supertest": "^7.0.0",
+    "tsx": "^4.19.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,1309 @@
+openapi: 3.1.0
+info:
+  title: FreshBridge API
+  version: 0.1.0
+  description: |
+    REST API for the FreshBridge Business-to-Verified-NGO surplus food
+    redistribution platform. Protected routes require a short-lived RS256
+    access JWT. Refresh and logout also require CSRF and Origin validation.
+servers:
+  - url: http://localhost
+    description: Local Docker Compose deployment
+tags:
+  - name: Health
+  - name: Auth
+  - name: Organizations
+  - name: Catalog
+  - name: Listings
+  - name: Matching
+  - name: Reservations
+  - name: Handover
+  - name: Receipts
+  - name: Reports
+  - name: Audit
+paths:
+  /health/live:
+    get:
+      tags: [Health]
+      operationId: getHealthLive
+      responses:
+        '200':
+          description: API process is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /health/ready:
+    get:
+      tags: [Health]
+      operationId: getHealthReady
+      responses:
+        '200':
+          description: API and database are ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: Database is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authentication succeeded and refresh cookie was set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshSession
+      description: Rotates the refresh cookie and issues a new access JWT.
+      security:
+        - csrfCookie: []
+      responses:
+        '200':
+          description: Refresh token rotated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      description: Revokes the refresh-token family and active session.
+      security:
+        - csrfCookie: []
+      responses:
+        '204':
+          description: Session revoked and cookies cleared
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      operationId: getMe
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current identity and active organization
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/organizations/me:
+    get:
+      tags: [Organizations]
+      operationId: getMyOrganization
+      security: [bearerAuth]
+      responses:
+        '200':
+          description: Active organization profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationProfile'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    patch:
+      tags: [Organizations]
+      operationId: updateMyOrganization
+      security: [bearerAuth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrganizationProfile'
+      responses:
+        '200':
+          description: Updated organization profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationProfile'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/organizations/me/verification:
+    post:
+      tags: [Organizations]
+      operationId: submitVerification
+      security: [bearerAuth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitVerification'
+      responses:
+        '201':
+          description: Verification evidence submitted for review
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/organizations/me/capabilities:
+    get:
+      tags: [Organizations]
+      operationId: getMyCapabilities
+      security: [bearerAuth]
+      responses:
+        '200':
+          description: NGO storage capabilities and category capacities
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipientCapabilities'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags: [Organizations]
+      operationId: updateMyCapabilities
+      security: [bearerAuth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRecipientCapabilities'
+      responses:
+        '200':
+          description: Updated NGO capabilities
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipientCapabilities'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/organizations:
+    get:
+      tags: [Organizations]
+      operationId: listOrganizationsForAdmin
+      security: [bearerAuth]
+      responses:
+        '200':
+          description: Organizations visible to the platform admin
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [organizations]
+                properties:
+                  organizations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminOrganization'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/v1/admin/organizations/{id}/verification:
+    post:
+      tags: [Organizations]
+      operationId: reviewVerification
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminReviewVerification'
+      responses:
+        '200':
+          description: Verification decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationRecord'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/catalog/categories:
+    get:
+      tags: [Catalog]
+      operationId: listCategories
+      security: [bearerAuth]
+      responses:
+        '200':
+          description: Active food policy categories
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [categories]
+                properties:
+                  categories:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FoodCategory'
+  /api/v1/catalog/service-areas:
+    get:
+      tags: [Catalog]
+      operationId: listServiceAreas
+      security: [bearerAuth]
+      responses:
+        '200':
+          description: Configured service areas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [serviceAreas]
+                properties:
+                  serviceAreas:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ServiceArea'
+  /api/v1/listings:
+    get:
+      tags: [Listings]
+      operationId: listListings
+      security: [bearerAuth]
+      parameters:
+        - name: categoryId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: serviceAreaId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: unit
+          in: query
+          schema: { type: string, enum: [KG, UNIT] }
+        - name: storageType
+          in: query
+          schema: { type: string, enum: [AMBIENT, CHILLED, FROZEN] }
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [DRAFT, PUBLISHED, FULLY_ALLOCATED, EXPIRED, CANCELLED]
+      responses:
+        '200':
+          description: Organization-scoped listing results
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [listings]
+                properties:
+                  listings:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ListingSummary'
+    post:
+      tags: [Listings]
+      operationId: createListing
+      security: [bearerAuth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateListing'
+      responses:
+        '201':
+          description: Draft listing created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/listings/{id}:
+    get:
+      tags: [Listings]
+      operationId: getListing
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Listing detail; private pickup instructions are owner-only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingDetail'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Listings]
+      operationId: updateListing
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateListing'
+      responses:
+        '200':
+          description: Draft listing updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/listings/{id}/publish:
+    post:
+      tags: [Listings]
+      operationId: publishListing
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Listing published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListingDetail'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/listings/{id}/matches:
+    get:
+      tags: [Matching]
+      operationId: getListingMatches
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Deterministic NGO candidates for a listing
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [matches, excluded]
+                properties:
+                  matches:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MatchCandidate'
+                  excluded:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MatchCandidate'
+  /api/v1/matches:
+    get:
+      tags: [Matching]
+      operationId: getMatchesForNgo
+      security: [bearerAuth]
+      responses:
+        '200':
+          description: Deterministic eligible listings for the active NGO
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [matches, excludedCount]
+                properties:
+                  matches:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MatchCandidate'
+                  excludedCount:
+                    type: integer
+  /api/v1/reservations:
+    get:
+      tags: [Reservations]
+      operationId: listReservations
+      security: [bearerAuth]
+      responses:
+        '200':
+          description: Reservations visible to the active organization
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reservations]
+                properties:
+                  reservations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Reservation'
+    post:
+      tags: [Reservations]
+      operationId: createReservation
+      security: [bearerAuth]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReservation'
+      responses:
+        '200':
+          description: Existing reservation replayed for the same idempotency key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '201':
+          description: Quantity hold created and pending donor decision
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/reservations/{id}/decision:
+    post:
+      tags: [Reservations]
+      operationId: decideReservation
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationDecision'
+      responses:
+        '200':
+          description: Donor decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/v1/reservations/{id}/handover:
+    post:
+      tags: [Handover]
+      operationId: confirmHandover
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmHandover'
+      responses:
+        '201':
+          description: Donor-confirmed handover recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HandoverConfirmation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/reservations/{id}/receipt:
+    post:
+      tags: [Receipts]
+      operationId: confirmReceipt
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmReceipt'
+      responses:
+        '201':
+          description: Final recipient receipt recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptConfirmation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/reports/impact:
+    get:
+      tags: [Reports]
+      operationId: getImpactSummary
+      security: [bearerAuth]
+      responses:
+        '200':
+          description: Impact summary based on recipient-confirmed receipts only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImpactSummary'
+  /api/v1/audit/events:
+    get:
+      tags: [Audit]
+      operationId: listAuditEvents
+      security: [bearerAuth]
+      responses:
+        '200':
+          description: Organization-scoped traceability events
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [events]
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TraceabilityEvent'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived RS256 access JWT with audience freshbridge-api.
+    csrfCookie:
+      type: apiKey
+      in: header
+      name: x-csrf-token
+      description: Double-submit CSRF token matching the CSRF cookie.
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unauthorized:
+      description: Authentication is missing or invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Forbidden:
+      description: Authenticated principal lacks permission
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    NotFound:
+      description: Resource does not exist or is outside the caller's scope
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Conflict:
+      description: Current state, quantity, or idempotency conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    Unprocessable:
+      description: Business policy or domain validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+    RateLimited:
+      description: Too many authentication attempts
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            requestId:
+              type: string
+            details:
+              description: Validation or domain-specific details
+    HealthResponse:
+      type: object
+      required: [status, service, timestamp]
+      properties:
+        status: { type: string, enum: [ok, degraded, unavailable] }
+        service: { type: string }
+        timestamp: { type: string, format: date-time }
+        checks:
+          type: object
+          properties:
+            database: { type: string, enum: [up, down] }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1 }
+    AuthUserSummary:
+      type: object
+      required: [id, email, fullName, isPlatformAdmin]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        fullName: { type: string }
+        isPlatformAdmin: { type: boolean }
+    AuthOrgSummary:
+      type: object
+      required: [id, name, orgType, status, verificationStatus, role]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        orgType: { type: string, enum: [BUSINESS, NGO] }
+        status: { type: string, enum: [PENDING, ACTIVE, SUSPENDED] }
+        verificationStatus:
+          type: string
+          enum: [UNVERIFIED, PENDING_REVIEW, VERIFIED, REJECTED]
+        role: { type: string, enum: [OWNER, OPERATOR, VIEWER] }
+    AuthTokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn, csrfToken, user, activeOrganization]
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, enum: [Bearer] }
+        expiresIn: { type: integer, minimum: 1 }
+        csrfToken: { type: string }
+        user: { $ref: '#/components/schemas/AuthUserSummary' }
+        activeOrganization:
+          oneOf:
+            - $ref: '#/components/schemas/AuthOrgSummary'
+            - type: 'null'
+    MeResponse:
+      type: object
+      required: [user, activeOrganization, sessionId]
+      properties:
+        user: { $ref: '#/components/schemas/AuthUserSummary' }
+        activeOrganization:
+          oneOf:
+            - $ref: '#/components/schemas/AuthOrgSummary'
+            - type: 'null'
+        sessionId: { type: string, format: uuid }
+    OrganizationProfile:
+      type: object
+      required:
+        - id
+        - name
+        - orgType
+        - status
+        - verificationStatus
+        - serviceAreaId
+        - serviceAreaCode
+        - serviceAreaName
+        - role
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        orgType: { type: string, enum: [BUSINESS, NGO] }
+        status: { type: string, enum: [PENDING, ACTIVE, SUSPENDED] }
+        verificationStatus:
+          type: string
+          enum: [UNVERIFIED, PENDING_REVIEW, VERIFIED, REJECTED]
+        serviceAreaId: { type: string, format: uuid }
+        serviceAreaCode: { type: string }
+        serviceAreaName: { type: string }
+        role: { type: string, enum: [OWNER, OPERATOR, VIEWER] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    UpdateOrganizationProfile:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 255 }
+        serviceAreaId: { type: string, format: uuid }
+    SubmitVerification:
+      type: object
+      required: [evidenceSummary]
+      properties:
+        evidenceSummary: { type: string, minLength: 10, maxLength: 2000 }
+    VerificationRecord:
+      type: object
+      required: [id, organizationId, status, evidenceSummary, notes, reviewedAt, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING_REVIEW, VERIFIED, REJECTED] }
+        evidenceSummary: { type: string }
+        notes:
+          oneOf:
+            - type: string
+            - type: 'null'
+        reviewedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        createdAt: { type: string, format: date-time }
+    RecipientCapabilities:
+      type: object
+      required:
+        - organizationId
+        - supportsAmbient
+        - supportsChilled
+        - supportsFrozen
+        - pickupWindowStart
+        - pickupWindowEnd
+        - capacities
+      properties:
+        organizationId: { type: string, format: uuid }
+        supportsAmbient: { type: boolean }
+        supportsChilled: { type: boolean }
+        supportsFrozen: { type: boolean }
+        pickupWindowStart: { type: string, format: date-time }
+        pickupWindowEnd: { type: string, format: date-time }
+        capacities:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryCapacityItem'
+    CategoryCapacityItem:
+      type: object
+      required: [categoryId, unit, maxCapacity]
+      properties:
+        categoryId: { type: string, format: uuid }
+        categoryCode: { type: string }
+        categoryName: { type: string }
+        unit: { type: string, enum: [KG, UNIT] }
+        maxCapacity: { type: number, exclusiveMinimum: 0 }
+    UpdateRecipientCapabilities:
+      type: object
+      required:
+        - supportsAmbient
+        - supportsChilled
+        - supportsFrozen
+        - pickupWindowStart
+        - pickupWindowEnd
+        - capacities
+      properties:
+        supportsAmbient: { type: boolean }
+        supportsChilled: { type: boolean }
+        supportsFrozen: { type: boolean }
+        pickupWindowStart: { type: string, format: date-time }
+        pickupWindowEnd: { type: string, format: date-time }
+        capacities:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryCapacityItem'
+    AdminOrganization:
+      type: object
+      required:
+        - id
+        - name
+        - orgType
+        - status
+        - verificationStatus
+        - serviceAreaCode
+        - serviceAreaName
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        orgType: { type: string, enum: [BUSINESS, NGO] }
+        status: { type: string, enum: [PENDING, ACTIVE, SUSPENDED] }
+        verificationStatus:
+          type: string
+          enum: [UNVERIFIED, PENDING_REVIEW, VERIFIED, REJECTED]
+        serviceAreaCode: { type: string }
+        serviceAreaName: { type: string }
+    AdminReviewVerification:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [VERIFIED, REJECTED] }
+        notes: { type: string, maxLength: 1000 }
+    FoodCategory:
+      type: object
+      required: [id, code, name, storageRequirement, isPermitted]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        storageRequirement: { type: string, enum: [AMBIENT, CHILLED, FROZEN] }
+        isPermitted: { type: boolean }
+    ServiceArea:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+    ListingSummary:
+      type: object
+      required:
+        - id
+        - donorOrgId
+        - donorOrgName
+        - categoryId
+        - categoryCode
+        - categoryName
+        - serviceAreaId
+        - serviceAreaCode
+        - serviceAreaName
+        - title
+        - description
+        - storageType
+        - unit
+        - totalQuantity
+        - availableQuantity
+        - pickupWindowStart
+        - pickupWindowEnd
+        - expiresAt
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string, format: uuid }
+        donorOrgId: { type: string, format: uuid }
+        donorOrgName: { type: string }
+        categoryId: { type: string, format: uuid }
+        categoryCode: { type: string }
+        categoryName: { type: string }
+        serviceAreaId: { type: string, format: uuid }
+        serviceAreaCode: { type: string }
+        serviceAreaName: { type: string }
+        title: { type: string }
+        description: { type: string }
+        storageType: { type: string, enum: [AMBIENT, CHILLED, FROZEN] }
+        unit: { type: string, enum: [KG, UNIT] }
+        totalQuantity: { type: number, exclusiveMinimum: 0 }
+        availableQuantity: { type: number, minimum: 0 }
+        pickupWindowStart: { type: string, format: date-time }
+        pickupWindowEnd: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED, FULLY_ALLOCATED, EXPIRED, CANCELLED]
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ListingMediaItem:
+      type: object
+      required: [id, mediaObjectId, mimeType, sizeBytes, displayOrder]
+      properties:
+        id: { type: string, format: uuid }
+        mediaObjectId: { type: string, format: uuid }
+        mimeType: { type: string }
+        sizeBytes: { type: integer, minimum: 1 }
+        displayOrder: { type: integer, minimum: 0 }
+    CreateListing:
+      type: object
+      required:
+        - categoryId
+        - title
+        - storageType
+        - unit
+        - totalQuantity
+        - pickupWindowStart
+        - pickupWindowEnd
+        - expiresAt
+      properties:
+        categoryId: { type: string, format: uuid }
+        serviceAreaId: { type: string, format: uuid }
+        title: { type: string, minLength: 3, maxLength: 255 }
+        description: { type: string, maxLength: 2000 }
+        storageType: { type: string, enum: [AMBIENT, CHILLED, FROZEN] }
+        unit: { type: string, enum: [KG, UNIT] }
+        totalQuantity: { type: number, exclusiveMinimum: 0 }
+        pickupWindowStart: { type: string, format: date-time }
+        pickupWindowEnd: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        pickupInstructionsPrivate: { type: string, maxLength: 1000 }
+    UpdateListing:
+      type: object
+      minProperties: 1
+      properties:
+        categoryId: { type: string, format: uuid }
+        serviceAreaId: { type: string, format: uuid }
+        title: { type: string, minLength: 3, maxLength: 255 }
+        description: { type: string, maxLength: 2000 }
+        storageType: { type: string, enum: [AMBIENT, CHILLED, FROZEN] }
+        unit: { type: string, enum: [KG, UNIT] }
+        totalQuantity: { type: number, exclusiveMinimum: 0 }
+        pickupWindowStart: { type: string, format: date-time }
+        pickupWindowEnd: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        pickupInstructionsPrivate: { type: string, maxLength: 1000 }
+    ListingDetail:
+      allOf:
+        - $ref: '#/components/schemas/ListingSummary'
+        - type: object
+          required: [media]
+          properties:
+            pickupInstructionsPrivate:
+              description: Returned only to the listing owner
+              type: string
+            media:
+              type: array
+              items:
+                $ref: '#/components/schemas/ListingMediaItem'
+    MatchFactor:
+      type: object
+      required: [factorName, weight, rawScore, weightedScore]
+      properties:
+        factorName:
+          type: string
+          enum:
+            - service_area_proximity
+            - pickup_time_fit
+            - food_quantity_fit
+            - urgency
+            - operational_reliability
+        weight: { type: number, minimum: 0, maximum: 100 }
+        rawScore: { type: number, minimum: 0, maximum: 100 }
+        weightedScore: { type: number, minimum: 0, maximum: 100 }
+    MatchCandidate:
+      type: object
+      required:
+        - listingId
+        - listingTitle
+        - donorOrgId
+        - donorOrgName
+        - recipientOrgId
+        - recipientOrgName
+        - categoryId
+        - categoryCode
+        - categoryName
+        - serviceAreaId
+        - serviceAreaCode
+        - serviceAreaName
+        - unit
+        - availableQuantity
+        - recipientMaxCapacity
+        - scoringVersion
+        - isEligible
+        - exclusionReasons
+        - totalScore
+        - factors
+        - computedAt
+      properties:
+        listingId: { type: string, format: uuid }
+        listingTitle: { type: string }
+        donorOrgId: { type: string, format: uuid }
+        donorOrgName: { type: string }
+        recipientOrgId: { type: string, format: uuid }
+        recipientOrgName: { type: string }
+        categoryId: { type: string, format: uuid }
+        categoryCode: { type: string }
+        categoryName: { type: string }
+        serviceAreaId: { type: string, format: uuid }
+        serviceAreaCode: { type: string }
+        serviceAreaName: { type: string }
+        unit: { type: string, enum: [KG, UNIT] }
+        availableQuantity: { type: number, minimum: 0 }
+        recipientMaxCapacity:
+          oneOf:
+            - type: number
+              exclusiveMinimum: 0
+            - type: 'null'
+        scoringVersion: { type: string }
+        isEligible: { type: boolean }
+        exclusionReasons:
+          type: array
+          items: { type: string }
+        totalScore: { type: number, minimum: 0, maximum: 100 }
+        factors:
+          type: array
+          items:
+            $ref: '#/components/schemas/MatchFactor'
+        computedAt: { type: string, format: date-time }
+    Reservation:
+      type: object
+      required:
+        - id
+        - listingId
+        - listingTitle
+        - donorOrgId
+        - donorOrgName
+        - recipientOrgId
+        - recipientOrgName
+        - unit
+        - requestedQuantity
+        - heldQuantity
+        - status
+        - decidedAt
+        - decisionNote
+        - createdAt
+        - updatedAt
+      properties:
+        id: { type: string, format: uuid }
+        listingId: { type: string, format: uuid }
+        listingTitle: { type: string }
+        donorOrgId: { type: string, format: uuid }
+        donorOrgName: { type: string }
+        recipientOrgId: { type: string, format: uuid }
+        recipientOrgName: { type: string }
+        unit: { type: string, enum: [KG, UNIT] }
+        requestedQuantity: { type: number, exclusiveMinimum: 0 }
+        heldQuantity: { type: number, minimum: 0 }
+        status:
+          type: string
+          enum:
+            - PENDING_DONOR_DECISION
+            - APPROVED
+            - REJECTED
+            - EXPIRED
+            - COMPLETED
+            - DISPUTED
+        pickupInstructionsPrivate:
+          description: Visible to the donor, or to the recipient after approval
+          type: string
+        decidedAt:
+          oneOf:
+            - type: string
+              format: date-time
+            - type: 'null'
+        decisionNote:
+          oneOf:
+            - type: string
+            - type: 'null'
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CreateReservation:
+      type: object
+      required: [listingId, unit, requestedQuantity]
+      properties:
+        listingId: { type: string, format: uuid }
+        unit: { type: string, enum: [KG, UNIT] }
+        requestedQuantity: { type: number, exclusiveMinimum: 0 }
+        idempotencyKey:
+          description: Optional when the Idempotency-Key header is supplied
+          type: string
+          minLength: 8
+          maxLength: 128
+    ReservationDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [APPROVED, REJECTED] }
+        decisionNote: { type: string, maxLength: 500 }
+    ConfirmHandover:
+      type: object
+      required: [handoverQuantity]
+      properties:
+        handoverQuantity: { type: number, minimum: 0 }
+        notes: { type: string, maxLength: 1000 }
+    HandoverConfirmation:
+      type: object
+      required:
+        - id
+        - reservationId
+        - reservationStatus
+        - unit
+        - heldQuantity
+        - handoverQuantity
+        - confirmedAt
+      properties:
+        id: { type: string, format: uuid }
+        reservationId: { type: string, format: uuid }
+        reservationStatus: { type: string, enum: [APPROVED] }
+        unit: { type: string, enum: [KG, UNIT] }
+        heldQuantity: { type: number, minimum: 0 }
+        handoverQuantity: { type: number, minimum: 0 }
+        confirmedAt: { type: string, format: date-time }
+    ConfirmReceipt:
+      type: object
+      required: [receivedQuantity]
+      properties:
+        receivedQuantity: { type: number, minimum: 0 }
+        notes: { type: string, maxLength: 1000 }
+    ReceiptConfirmation:
+      type: object
+      required:
+        - id
+        - reservationId
+        - reservationStatus
+        - unit
+        - requestedQuantity
+        - heldQuantity
+        - handoverQuantity
+        - receivedQuantity
+        - discrepancyFlag
+        - unreceivedRemainder
+        - notes
+        - confirmedAt
+      properties:
+        id: { type: string, format: uuid }
+        reservationId: { type: string, format: uuid }
+        reservationStatus:
+          type: string
+          enum: [COMPLETED, DISPUTED]
+        unit: { type: string, enum: [KG, UNIT] }
+        requestedQuantity: { type: number, exclusiveMinimum: 0 }
+        heldQuantity: { type: number, minimum: 0 }
+        handoverQuantity: { type: number, minimum: 0 }
+        receivedQuantity: { type: number, minimum: 0 }
+        discrepancyFlag: { type: boolean }
+        unreceivedRemainder: { type: number, minimum: 0 }
+        notes:
+          oneOf:
+            - type: string
+            - type: 'null'
+        confirmedAt: { type: string, format: date-time }
+    ImpactSummary:
+      type: object
+      required:
+        - scope
+        - organizationId
+        - confirmedKg
+        - confirmedUnits
+        - completedReservations
+        - disputedReservations
+        - generatedAt
+      properties:
+        scope: { type: string, enum: [DONOR, NGO, PLATFORM_ADMIN] }
+        organizationId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        confirmedKg: { type: number, minimum: 0 }
+        confirmedUnits: { type: number, minimum: 0 }
+        completedReservations: { type: integer, minimum: 0 }
+        disputedReservations: { type: integer, minimum: 0 }
+        generatedAt: { type: string, format: date-time }
+    TraceabilityEvent:
+      type: object
+      required:
+        - id
+        - entityType
+        - entityId
+        - organizationId
+        - actorUserId
+        - eventType
+        - payload
+        - createdAt
+      properties:
+        id: { type: string, format: uuid }
+        entityType: { type: string }
+        entityId: { type: string, format: uuid }
+        organizationId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        actorUserId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        eventType: { type: string }
+        payload:
+          type: object
+          additionalProperties: true
+        createdAt: { type: string, format: date-time }
