@@ -10,7 +10,7 @@ secrets/
 coverage/
 .vitest/
 playwright-report/
-test-results/
+/test-results/
 .DS_Store
 Thumbs.db
 *.log
