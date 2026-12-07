@@ -9,6 +9,7 @@ secrets/
 *.key
 coverage/
 .vitest/
+.recovery/
 playwright-report/
 /test-results/
 .DS_Store

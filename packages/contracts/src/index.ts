@@ -503,6 +503,66 @@ export const ImpactSummarySchema = z.object({
 });
 export type ImpactSummary = z.infer<typeof ImpactSummarySchema>;
 
+export const AllowedMediaMimeTypeSchema = z.enum([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'application/pdf',
+]);
+export type AllowedMediaMimeType = z.infer<typeof AllowedMediaMimeTypeSchema>;
+
+const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
+
+export const UploadMediaSchema = z.object({
+  listingId: z.string().uuid().optional(),
+  filename: z.string().trim().min(1).max(255),
+  mimeType: AllowedMediaMimeTypeSchema,
+  contentBase64: z
+    .string()
+    .trim()
+    .min(1)
+    .max(20_000_000)
+    .refine((value) => BASE64_PATTERN.test(value.replace(/\s/g, '')), {
+      message: 'contentBase64 must be valid base64',
+    }),
+  displayOrder: z.number().int().nonnegative().optional(),
+});
+export type UploadMedia = z.infer<typeof UploadMediaSchema>;
+
+export const ReplaceMediaSchema = z.object({
+  filename: z.string().trim().min(1).max(255).optional(),
+  mimeType: AllowedMediaMimeTypeSchema.optional(),
+  contentBase64: z
+    .string()
+    .trim()
+    .min(1)
+    .max(20_000_000)
+    .refine((value) => BASE64_PATTERN.test(value.replace(/\s/g, '')), {
+      message: 'contentBase64 must be valid base64',
+    }),
+});
+export type ReplaceMedia = z.infer<typeof ReplaceMediaSchema>;
+
+export const MediaObjectSummarySchema = z.object({
+  id: z.string().uuid(),
+  organizationId: z.string().uuid(),
+  listingMediaId: z.string().uuid().nullable(),
+  mimeType: AllowedMediaMimeTypeSchema,
+  sizeBytes: z.number().int().positive(),
+  displayOrder: z.number().int().nonnegative().nullable(),
+  currentVersionId: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type MediaObjectSummary = z.infer<typeof MediaObjectSummarySchema>;
+
+export const MediaVersionSchema = z.object({
+  versionId: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  lastModified: z.string(),
+  isLatest: z.boolean(),
+});
+export type MediaVersion = z.infer<typeof MediaVersionSchema>;
+
 export const TraceabilityEventSchema = z.object({
   id: z.string().uuid(),
   entityType: z.string(),

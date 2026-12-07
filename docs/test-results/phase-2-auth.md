@@ -35,10 +35,10 @@
 ## 3. Unit Tests (in-memory, no DB)
 Current `npm test` totals:
 
-- API: 42 tests
+- API: 47 tests
 - MCP: 2 tests
 - Web: 3 tests
-- **Total: 47 tests, 0 failures**
+- **Total: 52 tests, 0 failures**
 
 Security tests covered:
 - Argon2id hash/verify

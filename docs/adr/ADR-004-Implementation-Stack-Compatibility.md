@@ -21,7 +21,7 @@ Use the following versions for the completed Phase 0–6 implementation:
 | Express | 5.3.x | 5.3.0 | Matches the plan. |
 | Zod | 4.x | 4.6.7 | Upgraded to the patched 4.x release; runtime audit is clean. |
 | PostgreSQL | 18.7 | `postgres:18-alpine` | Exact patch/digest pinning is deferred to Phase 11 hardening. |
-| Vitest | Current supported line | 5.1.2 | All 47 tests pass with the patched release. |
+| Vitest | Current supported line | 5.1.2 | All 52 tests pass with the patched release. |
 
 ## Consequences
 

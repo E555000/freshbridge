@@ -19,6 +19,7 @@ tags:
   - name: Reservations
   - name: Handover
   - name: Receipts
+  - name: Media
   - name: Reports
   - name: Audit
 paths:
@@ -637,7 +638,159 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
-  /api/v1/reports/impact:
+  /api/v1/media/upload:
+    post:
+      tags: [Media]
+      operationId: uploadMedia
+      security: [bearerAuth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadMedia'
+      responses:
+        '201':
+          description: Synthetic media uploaded and linked to a listing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaObjectSummary'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Media file is too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/media/{id}:
+    put:
+      tags: [Media]
+      operationId: replaceMedia
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceMedia'
+      responses:
+        '200':
+          description: Media object replaced with a new version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MediaObjectSummary'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Media file is too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /api/v1/media/{id}/versions:
+    get:
+      tags: [Media]
+      operationId: listMediaVersions
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Version history for an owned media object
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [versions]
+                properties:
+                  versions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MediaVersion'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/media/{id}/presigned-url:
+    get:
+      tags: [Media]
+      operationId: createMediaPresignedUrl
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: versionId
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Short-lived presigned download URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expiresIn]
+                properties:
+                  url: { type: string, format: uri }
+                  expiresIn: { type: integer, minimum: 1, maximum: 120 }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/media/{id}/download:
+    get:
+      tags: [Media]
+      operationId: downloadMedia
+      security: [bearerAuth]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: versionId
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Authorized media object bytes
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+            application/pdf:
+              schema: { type: string, format: binary }
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     get:
       tags: [Reports]
       operationId: getImpactSummary
@@ -1310,3 +1463,61 @@ components:
           type: object
           additionalProperties: true
         createdAt: { type: string, format: date-time }
+    AllowedMediaMimeType:
+      type: string
+      enum: [image/png, image/jpeg, image/webp, application/pdf]
+    UploadMedia:
+      type: object
+      required: [listingId, filename, mimeType, contentBase64]
+      properties:
+        listingId: { type: string, format: uuid }
+        filename: { type: string, minLength: 1, maxLength: 255 }
+        mimeType: { $ref: '#/components/schemas/AllowedMediaMimeType' }
+        contentBase64: { type: string, minLength: 1, maxLength: 20000000 }
+        displayOrder: { type: integer, minimum: 0 }
+    ReplaceMedia:
+      type: object
+      required: [contentBase64]
+      properties:
+        filename: { type: string, minLength: 1, maxLength: 255 }
+        mimeType: { $ref: '#/components/schemas/AllowedMediaMimeType' }
+        contentBase64: { type: string, minLength: 1, maxLength: 20000000 }
+    MediaObjectSummary:
+      type: object
+      required:
+        - id
+        - organizationId
+        - listingMediaId
+        - mimeType
+        - sizeBytes
+        - displayOrder
+        - currentVersionId
+        - createdAt
+      properties:
+        id: { type: string, format: uuid }
+        organizationId: { type: string, format: uuid }
+        listingMediaId:
+          oneOf:
+            - type: string
+              format: uuid
+            - type: 'null'
+        mimeType: { $ref: '#/components/schemas/AllowedMediaMimeType' }
+        sizeBytes: { type: integer, minimum: 1 }
+        displayOrder:
+          oneOf:
+            - type: integer
+              minimum: 0
+            - type: 'null'
+        currentVersionId:
+          oneOf:
+            - type: string
+            - type: 'null'
+        createdAt: { type: string, format: date-time }
+    MediaVersion:
+      type: object
+      required: [versionId, sizeBytes, lastModified, isLatest]
+      properties:
+        versionId: { type: string }
+        sizeBytes: { type: integer, minimum: 0 }
+        lastModified: { type: string, format: date-time }
+        isLatest: { type: boolean }

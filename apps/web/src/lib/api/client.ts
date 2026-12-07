@@ -10,15 +10,19 @@ import type {
   ListingDetail,
   ListingSummary,
   MatchCandidate,
+  MediaObjectSummary,
+  MediaVersion,
   OrganizationProfile,
   ReceiptConfirmation,
   RecipientCapabilities,
+  ReplaceMedia,
   Reservation,
   ReservationDecision,
   ServiceArea,
   SubmitVerification,
   UpdateOrganizationProfile,
   UpdateRecipientCapabilities,
+  UploadMedia,
   VerificationRecord,
 } from '@freshbridge/contracts';
 
@@ -110,5 +114,21 @@ export function createApiClient(apiFetch: ApiFetch) {
         body: JSON.stringify(body),
       }),
     getImpactSummary: () => apiFetch<ImpactSummary>('/api/v1/reports/impact'),
+    uploadMedia: (body: UploadMedia) =>
+      apiFetch<MediaObjectSummary>('/api/v1/media/upload', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    replaceMedia: (mediaObjectId: string, body: ReplaceMedia) =>
+      apiFetch<MediaObjectSummary>(`/api/v1/media/${mediaObjectId}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    listMediaVersions: (mediaObjectId: string) =>
+      apiFetch<{ versions: MediaVersion[] }>(`/api/v1/media/${mediaObjectId}/versions`),
+    getMediaPresignedUrl: (mediaObjectId: string, versionId?: string) =>
+      apiFetch<{ url: string; expiresIn: number }>(
+        `/api/v1/media/${mediaObjectId}/presigned-url${versionId ? `?versionId=${encodeURIComponent(versionId)}` : ''}`,
+      ),
   };
 }

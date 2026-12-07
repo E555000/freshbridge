@@ -170,6 +170,71 @@ async function main() {
     'private pickup instructions hidden from NGO listing detail',
     'field absent',
   );
+
+  const pngBytes = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+  ]);
+  const mediaUpload = await api('POST', '/api/v1/media/upload', {
+    token: donor.accessToken,
+    body: {
+      listingId: created.body.id,
+      filename: 'live-verification.png',
+      mimeType: 'image/png',
+      contentBase64: pngBytes.toString('base64'),
+      displayOrder: 0,
+    },
+  });
+  assert(
+    mediaUpload.status === 201 && mediaUpload.body.currentVersionId,
+    'donor uploads synthetic media object',
+    'HTTP 201',
+  );
+
+  const mediaReplacementBytes = Buffer.concat([pngBytes, Buffer.from([0x01, 0x02])]);
+  const mediaReplacement = await api('PUT', `/api/v1/media/${mediaUpload.body.id}`, {
+    token: donor.accessToken,
+    body: {
+      mimeType: 'image/png',
+      contentBase64: mediaReplacementBytes.toString('base64'),
+    },
+  });
+  assert(
+    mediaReplacement.status === 200 &&
+      mediaReplacement.body.currentVersionId !== mediaUpload.body.currentVersionId,
+    'media replacement creates a second version',
+    'HTTP 200',
+  );
+
+  const mediaVersions = await api('GET', `/api/v1/media/${mediaUpload.body.id}/versions`, {
+    token: donor.accessToken,
+  });
+  assert(
+    mediaVersions.status === 200 && mediaVersions.body.versions.length >= 2,
+    'media version history is available',
+    `${mediaVersions.body?.versions?.length ?? 0} versions`,
+  );
+
+  const previousMediaVersionId = mediaVersions.body.versions[1].versionId;
+  const previousMediaDownload = await fetch(
+    `${BASE_URL}/api/v1/media/${mediaUpload.body.id}/download?versionId=${encodeURIComponent(previousMediaVersionId)}`,
+    { headers: { authorization: `Bearer ${donor.accessToken}` } },
+  );
+  const previousMediaBody = Buffer.from(await previousMediaDownload.arrayBuffer());
+  assert(
+    previousMediaDownload.status === 200 && previousMediaBody.equals(pngBytes),
+    'prior media version can be retrieved',
+    'HTTP 200',
+  );
+
+  const mediaPresigned = await api('GET', `/api/v1/media/${mediaUpload.body.id}/presigned-url`, {
+    token: donor.accessToken,
+  });
+  assert(
+    mediaPresigned.status === 200 && mediaPresigned.body.expiresIn === 120,
+    'media presigned URL is short-lived',
+    'HTTP 200',
+  );
+
   const matches = await api('GET', '/api/v1/matches', { token: ngo.accessToken });
   assert(matches.status === 200, 'NGO deterministic matches', `${matches.body?.matches?.length ?? 0} eligible listings`);
   const match = matches.body.matches.find((candidate) => candidate.listingId === created.body.id);

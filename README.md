@@ -13,16 +13,17 @@ The API owns all business rules and database access. The React application never
 
 ## Current status
 
-Phases 0–6 of the implementation plan are functionally implemented:
+Phases 0–7 of the implementation plan are functionally implemented:
 
 - repository scaffolding and health endpoints;
 - migrations, synthetic seeds, Argon2id login, RS256 access JWTs, refresh rotation and reuse detection;
 - organizations, verification review, listings, and private pickup masking;
 - hard eligibility gates and deterministic five-factor matching;
 - atomic reservation holds, idempotency, donor decisions, and expiry;
-- donor handover, recipient receipt confirmation, dispute handling, impact summaries, and audit events.
+- donor handover, recipient receipt confirmation, dispute handling, impact summaries, and audit events;
+- backend-mediated, versioned listing media with organization-scoped access control.
 
-Phases 7–14 (S3 media, Playwright E2E, real MCP/Agent, Docker measurements, AWS deployment, operations, interoperability, and final submission) are not started yet.
+Phases 8–14 (Playwright E2E, real MCP/Agent, Docker measurements, AWS deployment, operations, interoperability, and final submission) are not started yet.
 
 ## Requirements
 
@@ -132,6 +133,55 @@ The `secrets/` directory and `*.pem` files are ignored by Git and Docker images.
 - Password hashes use Argon2id.
 - Cross-organization resources return `404` rather than revealing their existence.
 - Private pickup instructions are exposed only to the donor or after reservation approval.
+
+## Listing media and S3-compatible storage
+
+FreshBridge now stores listing media through a backend-mediated object-storage interface.
+
+Local development uses an in-memory, versioned S3-compatible adapter:
+
+```dotenv
+S3_STORAGE_MODE=memory
+```
+
+This adapter supports:
+
+- opaque object keys;
+- upload and replacement;
+- version history;
+- retrieval of prior versions;
+- short-lived presigned-style download URLs;
+- organization-scoped access checks.
+
+For a real AWS S3 deployment, set:
+
+```dotenv
+S3_STORAGE_MODE=aws
+S3_BUCKET=<private-bucket-name>
+S3_OBJECT_PREFIX=freshbridge/
+AWS_REGION=<actual-region>
+```
+
+The AWS adapter uses the official AWS SDK v3 `S3Client`, requests SSE-S3 (`AES256`), and never embeds static credentials. In the deployed environment it should use the EC2 instance profile.
+
+Supported media types:
+
+- `image/png`
+- `image/jpeg`
+- `image/webp`
+- `application/pdf`
+
+The API validates:
+
+- organization ownership;
+- listing ownership;
+- file signature;
+- MIME type;
+- file size;
+- opaque object-key generation;
+- same-transaction audit logging.
+
+The same key can be replaced with a new version, and previous versions remain retrievable through `GET /api/v1/media/:id/versions`.
 
 ## Documentation
 

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CreateListingSchema, type CreateListing, type MatchCandidate } from '@freshbridge/contracts';
+import { CreateListingSchema, type CreateListing, type MatchCandidate, type UploadMedia } from '@freshbridge/contracts';
 import { createApiClient } from '../../lib/api/client.js';
 import { ApiClientError, useAuth } from '../../lib/auth/authContext.js';
 import { OrganizationProfileCard } from '../organizations/OrganizationProfileCard.js';
@@ -22,6 +22,7 @@ export function DonorDashboard() {
   const [selectedMatchListingId, setSelectedMatchListingId] = useState<string | null>(null);
   const [candidateMatches, setCandidateMatches] = useState<MatchCandidate[] | null>(null);
   const [handoverInputs, setHandoverInputs] = useState<Record<string, string>>({});
+  const [mediaFiles, setMediaFiles] = useState<Record<string, File | null>>({});
 
   const categoriesQuery = useQuery({
     queryKey: ['catalog', 'categories'],
@@ -95,6 +96,37 @@ export function DonorDashboard() {
     },
     onError: (err) => {
       setActionError(err instanceof ApiClientError ? err.message : 'Failed to create listing');
+    },
+  });
+
+  const uploadMediaMutation = useMutation({
+    mutationFn: async ({ listingId, file }: { listingId: string; file: File }) => {
+      const contentBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result ?? '');
+          resolve(result.includes(',') ? result.split(',')[1]! : result);
+        };
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+
+      const payload: UploadMedia = {
+        listingId,
+        filename: file.name,
+        mimeType: file.type as UploadMedia['mimeType'],
+        contentBase64,
+        displayOrder: 0,
+      };
+      return api.uploadMedia(payload);
+    },
+    onSuccess: async (_data, variables) => {
+      setActionError(null);
+      setMediaFiles((prev) => ({ ...prev, [variables.listingId]: null }));
+      await queryClient.invalidateQueries({ queryKey: ['listings'] });
+    },
+    onError: (err) => {
+      setActionError(err instanceof ApiClientError ? err.message : 'Failed to upload media');
     },
   });
 
@@ -210,6 +242,35 @@ export function DonorDashboard() {
                 <p style={{ margin: '0.25rem 0', fontSize: '0.9rem' }}>
                   {item.availableQuantity} / {item.totalQuantity} {item.unit} • {item.categoryName} • {item.serviceAreaName}
                 </p>
+                {(item.status === 'DRAFT' || item.status === 'PUBLISHED') && (
+                  <div style={{ marginTop: '0.5rem', display: 'grid', gap: '0.25rem' }}>
+                    <label style={{ fontSize: '0.85rem' }}>
+                      Listing media
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,application/pdf"
+                        onChange={(event) =>
+                          setMediaFiles((prev) => ({
+                            ...prev,
+                            [item.id]: event.target.files?.[0] ?? null,
+                          }))
+                        }
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={!mediaFiles[item.id] || uploadMediaMutation.isPending}
+                      onClick={() => {
+                        const file = mediaFiles[item.id];
+                        if (file) {
+                          uploadMediaMutation.mutate({ listingId: item.id, file });
+                        }
+                      }}
+                    >
+                      {uploadMediaMutation.isPending ? 'Uploading...' : 'Upload Media'}
+                    </button>
+                  </div>
+                )}
                 {item.status === 'DRAFT' && (
                   <button
                     type="button"

@@ -27,12 +27,28 @@ const EnvSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v === undefined ? undefined : v === 'true')),
+
+  AWS_REGION: z.string().default('us-east-1'),
+  S3_BUCKET: z.string().default('freshbridge-dev-placeholder'),
+  S3_OBJECT_PREFIX: z.string().default('freshbridge/'),
+  S3_ENDPOINT: z.string().optional(),
+  S3_FORCE_PATH_STYLE: z
+    .string()
+    .optional()
+    .transform((v) => (v === undefined ? undefined : v === 'true')),
+  S3_STORAGE_MODE: z.enum(['memory', 'aws']).default('memory'),
+  MEDIA_MAX_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+  S3_PRESIGN_TTL_SECONDS: z.coerce.number().int().positive().max(120).default(120),
 });
 
-export type ApiEnv = Omit<z.infer<typeof EnvSchema>, 'COOKIE_SECURE' | 'REFRESH_COOKIE_NAME' | 'CSRF_COOKIE_NAME'> & {
+export type ApiEnv = Omit<
+  z.infer<typeof EnvSchema>,
+  'COOKIE_SECURE' | 'REFRESH_COOKIE_NAME' | 'CSRF_COOKIE_NAME' | 'S3_FORCE_PATH_STYLE'
+> & {
   COOKIE_SECURE: boolean;
   REFRESH_COOKIE_NAME: string;
   CSRF_COOKIE_NAME: string;
+  S3_FORCE_PATH_STYLE: boolean;
 };
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
@@ -44,5 +60,6 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     COOKIE_SECURE: cookieSecure,
     REFRESH_COOKIE_NAME: parsed.REFRESH_COOKIE_NAME || `${cookiePrefix}refresh`,
     CSRF_COOKIE_NAME: parsed.CSRF_COOKIE_NAME || `${cookiePrefix}csrf`,
+    S3_FORCE_PATH_STYLE: parsed.S3_FORCE_PATH_STYLE ?? true,
   };
 }

@@ -3,7 +3,7 @@
 **Date:** 2026-12-07  
 **Environment:** Windows local Docker Engine `29.1.3`, Compose project `infra`, PostgreSQL `18-alpine`, Node.js `v24.13.0`, npm `11.6.2`  
 **Source code verified:** Commit `4b5c54e` (`Enforce append-only audit events and record live verification`). This evidence file was updated after that source commit.  
-**Result:** **PASS — 35/35 live checks**
+**Result:** **PASS — 40/40 live checks**
 
 ## 1. Commands executed
 
@@ -46,7 +46,7 @@ remaining_tables = 0
 |---|---|
 | ESLint | PASS, 0 errors |
 | Strict TypeScript checks, all workspaces | PASS |
-| Unit/component tests | PASS, 47/47 (API 42, MCP 2, Web 3) |
+| Unit/component tests | PASS, 52/52 (API 47, MCP 2, Web 3) |
 | Workspace build | PASS (contracts, config, API, MCP, web) |
 | `npm audit` | 0 vulnerabilities |
 | Compose configuration | PASS |
@@ -61,7 +61,7 @@ remaining_tables = 0
 | Migration down on dedicated database | PASS, 0 tables |
 | Append-only audit enforcement | PASS, UPDATE and DELETE rejected by PostgreSQL trigger |
 
-## 3. Live workflow checks (35/35 PASS)
+## 3. Live workflow checks (40/40 PASS)
 
 The reusable verifier is [scripts/verify-phase1-6.mjs](../../scripts/verify-phase1-6.mjs).
 
@@ -82,6 +82,11 @@ PASS unverified donor cannot publish — HTTP 403 ORG_NOT_VERIFIED
 PASS verified donor creates draft — HTTP 201
 PASS verified donor publishes listing — HTTP 200
 PASS private pickup instructions hidden from NGO listing detail — field absent
+PASS donor uploads synthetic media object — HTTP 201
+PASS media replacement creates a second version — HTTP 200
+PASS media version history is available — 2 versions
+PASS prior media version can be retrieved — HTTP 200
+PASS media presigned URL is short-lived — HTTP 200
 PASS NGO deterministic matches
 PASS created listing is eligible for NGO
 PASS NGO creates quantity hold — HTTP 201 PENDING_DONOR_DECISION
