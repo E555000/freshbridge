@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-07  
 **Environment:** Windows local Docker Engine `29.1.3`, Compose project `infra`, PostgreSQL `18-alpine`, Node.js `v24.13.0`, npm `11.6.2`  
-**Build state:** Commit `61dc1d4b53d2deeed266b803b85f36c4f56fb22a` (`Implement and verify FreshBridge phases 0-6`).  
+**Source code verified:** Commit `4b5c54e` (`Enforce append-only audit events and record live verification`). This evidence file was updated after that source commit.  
 **Result:** **PASS — 33/33 live checks**
 
 ## 1. Commands executed
