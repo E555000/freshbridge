@@ -31,7 +31,7 @@
 - **`reservations`**: `id (UUID PK)`, `listing_id (FK -> listings)`, `recipient_org_id (FK -> organizations)`, `requested_by_user_id (FK -> users)`, `idempotency_key`, `request_payload_hash`, `unit` (`KG` | `UNIT`), `requested_quantity (NUMERIC(12,3))`, `held_quantity (NUMERIC(12,3))`, `status` (`PENDING_DONOR_DECISION` | `APPROVED` | `REJECTED` | `EXPIRED` | `COMPLETED` | `DISPUTED`), `decided_by_user_id (FK -> users)`, `decided_at`, `decision_note`, `created_at`, `updated_at`. Unique `(recipient_org_id, idempotency_key)`.
 - **`handover_confirmations`**: `id (UUID PK)`, `reservation_id (UNIQUE FK -> reservations)`, `confirmed_by_user_id (FK -> users)`, `handover_quantity (NUMERIC(12,3))`, `notes`, `confirmed_at`. One donor-confirmed handover per approved reservation.
 - **`receipt_confirmations`**: `id (UUID PK)`, `reservation_id (UNIQUE FK -> reservations)`, `confirmed_by_user_id (FK -> users)`, `handover_quantity (NUMERIC(12,3))`, `received_quantity (NUMERIC(12,3))`, `discrepancy_flag (BOOLEAN)`, `notes`, `confirmed_at`.
-- **`traceability_events`**: `id (UUID PK)`, `entity_type`, `entity_id`, `organization_id (FK -> organizations)`, `actor_user_id (FK -> users)`, `event_type`, `payload_json (JSONB)`, `created_at`. (Append-only; never updated/deleted.)
+- **`traceability_events`**: `id (UUID PK)`, `entity_type`, `entity_id`, `organization_id (FK -> organizations)`, `actor_user_id (FK -> users)`, `event_type`, `payload_json (JSONB)`, `created_at`. (Append-only; PostgreSQL trigger rejects UPDATE and DELETE.)
 
 ### 1.4 AI Agent & MCP
 - **`ai_agent_runs`**: `id (UUID PK)`, `user_id (FK -> users)`, `organization_id (FK -> organizations)`, `prompt_summary`, `status`, `tool_calls_count`, `created_at`, `completed_at`.

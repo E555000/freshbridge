@@ -15,8 +15,8 @@
     "dev:api": "npm run dev --workspace=@freshbridge/api",
     "dev:mcp": "npm run dev --workspace=@freshbridge/mcp",
     "dev:web": "npm run dev --workspace=@freshbridge/web",
-    "db:migrate": "docker compose -f infra/compose.yaml cp db/migrations/001_initial_schema.sql db:/tmp/001_initial_schema.sql && docker compose -f infra/compose.yaml exec -T db psql -U freshbridge -d freshbridge -v ON_ERROR_STOP=1 -f /tmp/001_initial_schema.sql",
-    "db:rollback": "docker compose -f infra/compose.yaml cp db/migrations/001_initial_schema_down.sql db:/tmp/001_initial_schema_down.sql && docker compose -f infra/compose.yaml exec -T db psql -U freshbridge -d freshbridge -v ON_ERROR_STOP=1 -f /tmp/001_initial_schema_down.sql",
+    "db:migrate": "docker compose -f infra/compose.yaml cp db/migrations/001_initial_schema.sql db:/tmp/001_initial_schema.sql && docker compose -f infra/compose.yaml cp db/migrations/002_audit_append_only.sql db:/tmp/002_audit_append_only.sql && docker compose -f infra/compose.yaml exec -T db psql -U freshbridge -d freshbridge -v ON_ERROR_STOP=1 -f /tmp/001_initial_schema.sql -f /tmp/002_audit_append_only.sql",
+    "db:rollback": "docker compose -f infra/compose.yaml cp db/migrations/001_initial_schema_down.sql db:/tmp/001_initial_schema_down.sql && docker compose -f infra/compose.yaml cp db/migrations/002_audit_append_only_down.sql db:/tmp/002_audit_append_only_down.sql && docker compose -f infra/compose.yaml exec -T db psql -U freshbridge -d freshbridge -v ON_ERROR_STOP=1 -f /tmp/002_audit_append_only_down.sql -f /tmp/001_initial_schema_down.sql",
     "db:seed": "docker compose -f infra/compose.yaml cp db/seeds/seed.sql db:/tmp/seed.sql && docker compose -f infra/compose.yaml exec -T db psql -U freshbridge -d freshbridge -v ON_ERROR_STOP=1 -f /tmp/seed.sql",
     "verify:local": "node scripts/verify-phase1-6.mjs"
   },

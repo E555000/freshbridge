@@ -25,9 +25,9 @@ Migration rollback was additionally verified on a dedicated disposable database:
 
 ```bash
 # create freshbridge_migration_test
-# apply db/migrations/001_initial_schema.sql
-# verify 27 public tables
-# apply db/migrations/001_initial_schema_down.sql
+# apply 001_initial_schema.sql + 002_audit_append_only.sql
+# verify 27 public tables and 2 audit-protection trigger events
+# apply 002_audit_append_only_down.sql + 001_initial_schema_down.sql
 # verify 0 public tables
 # drop freshbridge_migration_test
 ```
@@ -36,6 +36,7 @@ Observed rollback result:
 
 ```text
 tables = 27
+audit_triggers = 2
 remaining_tables = 0
 ```
 
@@ -55,6 +56,7 @@ remaining_tables = 0
 | PostgreSQL persistence after DB container recreation | PASS |
 | Migration up on clean database | PASS, 27 tables |
 | Migration down on dedicated database | PASS, 0 tables |
+| Append-only audit enforcement | PASS, UPDATE and DELETE rejected by PostgreSQL trigger |
 
 ## 3. Live workflow checks (33/33 PASS)
 
@@ -101,6 +103,7 @@ PASS revoked session invalidates previously issued access JWT — HTTP 401
 - `infra-db-1`, `infra-api-1`, `infra-mcp-1`, and `infra-nginx-1` all reported `healthy`.
 - Only Nginx published a host port (`80/tcp`); API, MCP, and PostgreSQL had no host port mappings.
 - A synthetic `PERSISTENCE-CHECK` service-area row survived `docker compose up -d --force-recreate db` and was then removed.
+- PostgreSQL rejected direct `UPDATE` and `DELETE` statements against `traceability_events` with the append-only trigger error.
 - `GET http://localhost/` returned the built SPA.
 - `GET http://localhost/health/ready` returned:
 
