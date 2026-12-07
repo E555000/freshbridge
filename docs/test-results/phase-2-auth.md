@@ -1,23 +1,25 @@
 # Phase 2 Test Record — Database Migrations, Seeds & JWT Authentication
 
-**Date:** 2026-11-30  
+**Date:** 2026-12-07  
 **Environment:** Windows / Docker Engine `29.1.3`, Node `v24.13.0`, PostgreSQL `18-alpine` in Compose  
 **Status:** PASS
 
 ---
 
 ## 1. Schema Migration
-- File: [`db/migrations/001_initial_schema.sql`](../../db/migrations/001_initial_schema.sql)
-- Applied via: `docker compose cp` + `psql -f /tmp/001_initial_schema.sql`
-- **26 tables created** (all core domain + Agent/MCP tables):
+- Files:
+  - [`db/migrations/001_initial_schema.sql`](../../db/migrations/001_initial_schema.sql)
+  - [`db/migrations/002_audit_append_only.sql`](../../db/migrations/002_audit_append_only.sql)
+- Applied via: `docker compose cp` + `psql` with `ON_ERROR_STOP=1`
+- **27 tables created** (all core domain + Agent/MCP tables, including `handover_confirmations`):
   `service_areas`, `service_area_adjacencies`, `food_policy_versions`, `food_categories`,
   `users`, `organizations`, `memberships`, `organization_verifications`,
   `auth_sessions`, `refresh_tokens`, `recipient_capabilities`, `category_capacity`,
   `listings`, `media_objects`, `listing_media`, `match_recommendations`, `match_factors`,
-  `reservations`, `receipt_confirmations`, `traceability_events`,
+  `reservations`, `handover_confirmations`, `receipt_confirmations`, `traceability_events`,
   `ai_agent_runs`, `allocation_plans`, `allocation_plan_items`, `confirmation_references`,
   `mcp_access_tokens`, `mcp_tool_invocations`
-- All constraints, indexes, and FK relationships verified with `\dt` in DB container.
+- All constraints, indexes, FK relationships, and the append-only audit trigger were verified in the DB container.
 
 ## 2. Synthetic Seed Data
 - File: [`db/seeds/seed.sql`](../../db/seeds/seed.sql)
@@ -31,15 +33,12 @@
 - Password for all: `FreshBridge!Demo2026` (Argon2id m=19456,t=2,p=1; never commit real credentials).
 
 ## 3. Unit Tests (in-memory, no DB)
-`npm test` output:
-```
-✓ src/app.test.ts           (4 tests)   98ms
-✓ src/modules/auth/auth.security.test.ts (9 tests) 1314ms
-  api: Test Files 2 passed, Tests 13 passed
-  mcp: Test Files 1 passed, Tests 2 passed
-  web: Test Files 1 passed, Tests 1 passed
-  TOTAL: 16 tests, 0 failures
-```
+Current `npm test` totals:
+
+- API: 42 tests
+- MCP: 2 tests
+- Web: 3 tests
+- **Total: 47 tests, 0 failures**
 
 Security tests covered:
 - Argon2id hash/verify
@@ -55,6 +54,9 @@ Security tests covered:
 - Removed membership → 403
 - Missing CSRF cookie on `/refresh` → 403 (`CSRF_INVALID`)
 - Forbidden `Origin` on `/logout` → 403 (`ORIGIN_FORBIDDEN`)
+- Missing access JWT on `/logout` → 401
+- Authenticated logout with valid CSRF + access JWT → 204
+- Repeated failed logins from one IP → 429 after the configured limit
 
 ## 4. Live Integration Tests (against running Compose stack)
 

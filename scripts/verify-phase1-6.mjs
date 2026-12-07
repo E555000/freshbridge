@@ -92,6 +92,23 @@ async function main() {
   assert(areas.status === 200, 'catalog service areas', `${areas.body?.serviceAreas?.length ?? 0} areas`);
 
   const now = Date.now();
+  const capabilities = await api('PUT', '/api/v1/organizations/me/capabilities', {
+    token: ngo.accessToken,
+    body: {
+      supportsAmbient: true,
+      supportsChilled: true,
+      supportsFrozen: false,
+      pickupWindowStart: new Date(now - 2 * 60 * 60_000).toISOString(),
+      pickupWindowEnd: new Date(now + 12 * 60 * 60_000).toISOString(),
+      capacities: [{ categoryId: produce.id, unit: 'KG', maxCapacity: 100 }],
+    },
+  });
+  assert(
+    capabilities.status === 200 && capabilities.body?.pickupWindowEnd !== undefined,
+    'NGO capabilities refreshed for live test window',
+    'HTTP 200',
+  );
+
   const createPayload = {
     categoryId: produce.id,
     title: `Live Verification Listing ${new Date(now).toISOString()}`,
@@ -331,6 +348,22 @@ async function main() {
     'revoked session invalidates previously issued access JWT',
     'HTTP 401',
   );
+
+  const donorRefreshCookie = donor.cookies.find((cookie) =>
+    cookie.startsWith('fb.refresh=') || cookie.startsWith('__Host-fb.refresh='),
+  );
+  const donorCsrfCookie = donor.cookies.find((cookie) =>
+    cookie.startsWith('fb.csrf=') || cookie.startsWith('__Host-fb.csrf='),
+  );
+  const donorLogout = await fetch(`${BASE_URL}/api/v1/auth/logout`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${donor.accessToken}`,
+      cookie: `${cookiePair(donorRefreshCookie)}; ${cookiePair(donorCsrfCookie)}`,
+      'x-csrf-token': cookiePair(donorCsrfCookie).split('=').slice(1).join('='),
+    },
+  });
+  assert(donorLogout.status === 204, 'authenticated logout revokes session', `HTTP ${donorLogout.status}`);
 
   console.log(
     `\nLive verification passed: ${results.length}/${results.length} checks.`,

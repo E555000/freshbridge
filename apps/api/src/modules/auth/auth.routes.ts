@@ -146,6 +146,7 @@ export function createAuthRouter(deps: {
   router.post(
     '/logout',
     requireCsrfAndOrigin(deps.env),
+    requireAuth(deps),
     async (req: Request, res: Response) => {
       const rawRefreshToken = req.cookies?.[deps.env.REFRESH_COOKIE_NAME] as string | undefined;
       await authService.logout({ rawRefreshToken });

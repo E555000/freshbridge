@@ -74,4 +74,6 @@
    Development now uses `fb.refresh` / `fb.csrf` cookies over HTTP; secure HTTPS deployments automatically use `__Host-fb.refresh` / `__Host-fb.csrf`. Live refresh rotation and reuse revocation were verified through the local Nginx ingress.
 5. **Additional Phase 0–6 defects fixed:**  
    Concurrent browser refreshes are single-flight, React Query cache is cleared on principal changes, reservation idempotency is serialized with a transaction advisory lock, NGO capacity/category validation was strengthened, donor handover is now a distinct donor-only workflow, and operational reliability counts only recipient-caused post-approval failures.
+6. **Authentication hardening and production startup — RESOLVED:**  
+   Logout now requires both a valid access JWT and CSRF/Origin validation, repeated failed logins are rate-limited with a `429` response, and the API was smoke-tested in `NODE_ENV=production` with RSA key files mounted from the ignored `secrets/` directory. Secure `__Host-fb.*` cookie names were observed in production mode; development mode was restored afterward with `fb.*` cookie names.
 

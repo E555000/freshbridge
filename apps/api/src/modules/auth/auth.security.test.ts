@@ -244,4 +244,45 @@ describe('JWT & Auth Security Checklist (Section 7.4)', () => {
     expect(badOrigin.status).toBe(403);
     expect(badOrigin.body.error.code).toBe('ORIGIN_FORBIDDEN');
   });
+
+  it('requires an authenticated caller for logout', async () => {
+    const app = createApp({ checkDb: async () => true, pool: mockPool, env, jwtConfig });
+
+    const missingAuth = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Origin', 'http://localhost:5173')
+      .set('Cookie', [`${env.CSRF_COOKIE_NAME}=abc`])
+      .set('x-csrf-token', 'abc');
+    expect(missingAuth.status).toBe(401);
+
+    const { token } = await signApiAccessToken(
+      { sub: userId, sid: sessionId, orgId, authzVer: 1 },
+      jwtConfig,
+    );
+    const logout = await request(app)
+      .post('/api/v1/auth/logout')
+      .set('Origin', 'http://localhost:5173')
+      .set('Cookie', [`${env.CSRF_COOKIE_NAME}=abc`])
+      .set('x-csrf-token', 'abc')
+      .set('Authorization', `Bearer ${token}`);
+    expect(logout.status).toBe(204);
+  });
+
+  it('rate-limits repeated failed login attempts', async () => {
+    const rateLimitEnv = loadEnv({ NODE_ENV: 'development', COOKIE_SECURE: 'false' });
+    const app = createApp({
+      checkDb: async () => true,
+      pool: mockPool,
+      env: rateLimitEnv,
+      jwtConfig,
+    });
+
+    for (let i = 0; i < 20; i += 1) {
+      const res = await request(app).post('/api/v1/auth/login').send({});
+      expect(res.status).toBe(400);
+    }
+
+    const limited = await request(app).post('/api/v1/auth/login').send({});
+    expect(limited.status).toBe(429);
+  });
 });

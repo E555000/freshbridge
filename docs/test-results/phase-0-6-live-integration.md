@@ -3,7 +3,7 @@
 **Date:** 2026-12-07  
 **Environment:** Windows local Docker Engine `29.1.3`, Compose project `infra`, PostgreSQL `18-alpine`, Node.js `v24.13.0`, npm `11.6.2`  
 **Source code verified:** Commit `4b5c54e` (`Enforce append-only audit events and record live verification`). This evidence file was updated after that source commit.  
-**Result:** **PASS — 33/33 live checks**
+**Result:** **PASS — 35/35 live checks**
 
 ## 1. Commands executed
 
@@ -46,19 +46,22 @@ remaining_tables = 0
 |---|---|
 | ESLint | PASS, 0 errors |
 | Strict TypeScript checks, all workspaces | PASS |
-| Unit/component tests | PASS, 45/45 (API 40, MCP 2, Web 3) |
+| Unit/component tests | PASS, 47/47 (API 42, MCP 2, Web 3) |
 | Workspace build | PASS (contracts, config, API, MCP, web) |
 | `npm audit` | 0 vulnerabilities |
 | Compose configuration | PASS |
 | Compose service health | db, api, mcp, nginx all healthy |
 | SPA through Nginx | HTTP 200 |
 | API readiness through Nginx | HTTP 200, database `up` |
+| Production API startup with mounted RSA keys | PASS |
+| Secure production cookie names | `__Host-fb.refresh`, `__Host-fb.csrf` |
+| Development cookie names after restoration | `fb.refresh`, `fb.csrf` |
 | PostgreSQL persistence after DB container recreation | PASS |
 | Migration up on clean database | PASS, 27 tables |
 | Migration down on dedicated database | PASS, 0 tables |
 | Append-only audit enforcement | PASS, UPDATE and DELETE rejected by PostgreSQL trigger |
 
-## 3. Live workflow checks (33/33 PASS)
+## 3. Live workflow checks (35/35 PASS)
 
 The reusable verifier is [scripts/verify-phase1-6.mjs](../../scripts/verify-phase1-6.mjs).
 
@@ -72,6 +75,7 @@ PASS initial NGO impact summary — HTTP 200
 PASS catalog categories — 5 categories
 PASS seed categories — PRODUCE and excluded category found
 PASS catalog service areas — 3 areas
+PASS NGO capabilities refreshed for live test window — HTTP 200
 PASS prohibited category rejected — HTTP 422 CATEGORY_NOT_PERMITTED
 PASS unverified donor can draft listing — HTTP 201
 PASS unverified donor cannot publish — HTTP 403 ORG_NOT_VERIFIED
@@ -96,6 +100,7 @@ PASS login sets refresh and CSRF cookies — HttpOnly refresh cookie present
 PASS refresh rotation succeeds once — HTTP 200
 PASS refresh-token reuse revokes session — HTTP 401 REFRESH_TOKEN_REUSE
 PASS revoked session invalidates previously issued access JWT — HTTP 401
+PASS authenticated logout revokes session — HTTP 204
 ```
 
 ## 4. Persistence and container cooperation evidence
@@ -115,7 +120,30 @@ PASS revoked session invalidates previously issued access JWT — HTTP 401
 }
 ```
 
-## 5. Verifier and follow-up
+## 5. Production startup smoke test
+
+A local RSA key pair was generated under the Git-ignored `secrets/` directory and mounted read-only into the API container.
+
+The API was then started with:
+
+```dotenv
+NODE_ENV=production
+COOKIE_SECURE=true
+JWT_PRIVATE_KEY_PATH=/run/secrets/jwt-private.pem
+JWT_PUBLIC_KEY_PATH=/run/secrets/jwt-public.pem
+```
+
+Observed results:
+
+- API container: `healthy`.
+- `GET /health/ready` through Nginx: `HTTP 200`, database `up`.
+- Login response: `HTTP 200`.
+- Secure cookie names returned: `__Host-fb.refresh` and `__Host-fb.csrf`.
+- After restoring development mode, cookie names returned: `fb.refresh` and `fb.csrf`.
+
+The default Compose secret bind path was corrected from `./secrets` to `../secrets` so it resolves relative to `infra/compose.yaml` to the repository-root `secrets/` directory.
+
+## 6. Verifier and follow-up
 
 - **Verifier:** Claude Code on behalf of the FreshBridge team.
 - **Follow-up:** Phase 0 remains `IN_PROGRESS` only because the six named team owners and human JWT/stack approval are external decisions.

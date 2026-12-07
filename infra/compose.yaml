@@ -44,7 +44,7 @@ services:
     volumes:
       # JWT keys are supplied as protected host files and never copied into the image.
       # Production must set NODE_ENV=production, COOKIE_SECURE=true, and the key paths below.
-      - ${JWT_KEYS_DIR:-./secrets}:/run/secrets:ro
+      - ${JWT_KEYS_DIR:-../secrets}:/run/secrets:ro
     depends_on:
       db:
         condition: service_healthy

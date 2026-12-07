@@ -159,16 +159,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    let accessToken = tokenRef.current;
+    if (!accessToken) {
+      accessToken = await refreshSession();
+    }
+
     const csrf = csrfRef.current ?? readCsrfCookie();
-    if (csrf) {
+    if (accessToken && csrf) {
       await fetch('/api/v1/auth/logout', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'x-csrf-token': csrf },
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          'x-csrf-token': csrf,
+        },
       }).catch(() => {});
     }
     applyAuth(null);
-  }, [applyAuth]);
+  }, [applyAuth, refreshSession]);
 
   const apiFetch = useCallback(
     async <T,>(path: string, init: RequestInit = {}): Promise<T> => {

@@ -99,10 +99,13 @@ paths:
       operationId: logout
       description: Revokes the refresh-token family and active session.
       security:
-        - csrfCookie: []
+        - bearerAuth: []
+          csrfCookie: []
       responses:
         '204':
           description: Session revoked and cookies cleared
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
   /api/v1/auth/me:

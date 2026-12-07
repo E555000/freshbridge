@@ -121,7 +121,7 @@ JWT_PRIVATE_KEY_PATH=/run/secrets/jwt-private.pem
 JWT_PUBLIC_KEY_PATH=/run/secrets/jwt-public.pem
 ```
 
-The `secrets/` directory and `*.pem` files are ignored by Git and Docker images.
+The `secrets/` directory and `*.pem` files are ignored by Git and Docker images. `infra/compose.yaml` mounts the repository-root `secrets/` directory into `/run/secrets` by default; override `JWT_KEYS_DIR` only if your keys live elsewhere.
 
 ## Security notes
 
