@@ -10,8 +10,8 @@ secrets/
 coverage/
 .vitest/
 .recovery/
-playwright-report/
-/test-results/
+apps/web/playwright-report/
+apps/web/test-results/
 .DS_Store
 Thumbs.db
 *.log

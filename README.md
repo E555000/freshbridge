@@ -13,7 +13,7 @@ The API owns all business rules and database access. The React application never
 
 ## Current status
 
-Phases 0–7 of the implementation plan are functionally implemented:
+Phases 0–7 are implemented, and Phase 8 is in progress with Playwright E2E coverage for donor and NGO workflows.
 
 - repository scaffolding and health endpoints;
 - migrations, synthetic seeds, Argon2id login, RS256 access JWTs, refresh rotation and reuse detection;
@@ -23,7 +23,7 @@ Phases 0–7 of the implementation plan are functionally implemented:
 - donor handover, recipient receipt confirmation, dispute handling, impact summaries, and audit events;
 - backend-mediated, versioned listing media with organization-scoped access control.
 
-Phases 8–14 (Playwright E2E, real MCP/Agent, Docker measurements, AWS deployment, operations, interoperability, and final submission) are not started yet.
+Phases 8–14 remain to be completed: final frontend polish and full browser E2E, real MCP/Agent, Docker measurements, AWS deployment, operations, interoperability, and final submission.
 
 ## Requirements
 

@@ -12,6 +12,7 @@
     "typecheck": "npm run build --workspace=packages/config --workspace=packages/contracts && npm run typecheck --workspace=apps/api --workspace=apps/mcp --workspace=apps/web",
     "lint": "eslint apps packages",
     "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm run test:e2e --workspace=@freshbridge/web",
     "dev:api": "npm run dev --workspace=@freshbridge/api",
     "dev:mcp": "npm run dev --workspace=@freshbridge/mcp",
     "dev:web": "npm run dev --workspace=@freshbridge/web",
