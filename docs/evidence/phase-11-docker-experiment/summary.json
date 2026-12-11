@@ -1,0 +1,54 @@
+{
+  "metadata": {
+    "commit": "43e56e837edb30ff0211681acdb7f8b4de4e423d",
+    "architecture": "linux/amd64",
+    "dockerVersion": "29.10.2",
+    "buildxVersion": "github.com/docker/buildx v0.39.1 334b63fe2bb0f0e89a8fd067704a0d113f57ec25",
+    "lockfileSha256": "ef54c17d93d9859a48aab6f4bd63b753420f44289d6b39dcacc16c626683bedb",
+    "cacheProtocol": "BuildKit default cache; cold build uses --no-cache"
+  },
+  "results": [
+    {
+      "id": "B0",
+      "label": "Single-stage API image baseline",
+      "dockerfile": "infra/docker/experiments/api-b0-single-stage.Dockerfile",
+      "tag": "freshbridge-api-b0:phase11",
+      "coldDurationMs": 20315.145885,
+      "warmDurationMs": 389.226169,
+      "sizeBytes": 476960646,
+      "sizeMiB": 454.8651180267334,
+      "configuredUser": "node",
+      "uid": "1000",
+      "gid": "1000",
+      "health": "healthy"
+    },
+    {
+      "id": "B1",
+      "label": "Multi-stage API build",
+      "dockerfile": "infra/docker/experiments/api-b1-multistage.Dockerfile",
+      "tag": "freshbridge-api-b1:phase11",
+      "coldDurationMs": 13130.542592,
+      "warmDurationMs": 408.256309,
+      "sizeBytes": 299619641,
+      "sizeMiB": 285.73955631256104,
+      "configuredUser": "node",
+      "uid": "1000",
+      "gid": "1000",
+      "health": "healthy"
+    },
+    {
+      "id": "B2",
+      "label": "Multi-stage + dependency cache/layer optimization",
+      "dockerfile": "infra/docker/experiments/api-b2-multistage-cache.Dockerfile",
+      "tag": "freshbridge-api-b2:phase11",
+      "coldDurationMs": 14442.063822,
+      "warmDurationMs": 773.446405,
+      "sizeBytes": 299513785,
+      "sizeMiB": 285.63860416412354,
+      "configuredUser": "node",
+      "uid": "1000",
+      "gid": "1000",
+      "health": "healthy"
+    }
+  ]
+}
