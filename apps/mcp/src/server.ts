@@ -6,10 +6,19 @@ const logger = pino({
 });
 
 const port = Number(process.env['MCP_PORT'] ?? 4000);
-const app = createMcpApp();
+const apiBaseUrl = process.env['API_BASE_URL'] ?? 'http://api:3000';
+const allowedOrigins = (process.env['MCP_ALLOWED_ORIGINS'] ?? 'http://localhost')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter((origin) => origin.length > 0);
+
+const app = createMcpApp({
+  apiBaseUrl,
+  allowedOrigins,
+});
 
 const server = app.listen(port, () => {
-  logger.info({ port }, 'FreshBridge MCP skeleton listening');
+  logger.info({ port, apiBaseUrl }, 'FreshBridge MCP Streamable HTTP server listening');
 });
 
 const shutdown = () => {

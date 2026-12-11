@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AgentRunResponse } from '@freshbridge/contracts';
 import { createApiClient } from '../../lib/api/client.js';
 import { ApiClientError, useAuth } from '../../lib/auth/authContext.js';
 import { OrganizationProfileCard } from '../organizations/OrganizationProfileCard.js';
@@ -14,6 +15,7 @@ export function NgoBrowseDashboard() {
     Record<string, { received: string; notes: string }>
   >({});
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [agentRun, setAgentRun] = useState<AgentRunResponse | null>(null);
 
   const capabilitiesQuery = useQuery({
     queryKey: ['organizations', 'me', 'capabilities'],
@@ -82,6 +84,61 @@ export function NgoBrowseDashboard() {
     },
   });
 
+  const agentRunMutation = useMutation({
+    mutationFn: () =>
+      api.startAgentRun({
+        prompt:
+          'Find suitable current surplus for this authenticated NGO, show why the top candidates fit, check the NGO unit capacity, propose a split, and prepare a reservation request.',
+      }),
+    onSuccess: (run) => {
+      setAgentRun(run);
+      setFeedback(
+        run.status === 'AWAITING_CONFIRMATION'
+          ? 'Agent completed its advisory plan. Review the preview and explicitly confirm before any write.'
+          : `Agent run status: ${run.status}`,
+      );
+    },
+    onError: (err) => {
+      setFeedback(err instanceof ApiClientError ? err.message : 'Unable to start the Agent');
+    },
+  });
+
+  const agentConfirmMutation = useMutation({
+    mutationFn: ({
+      runId,
+      listingId,
+      requestedQuantity,
+      unit,
+    }: {
+      runId: string;
+      listingId: string;
+      requestedQuantity: number;
+      unit: 'KG' | 'UNIT';
+    }) =>
+      api.confirmAgentRun({
+        runId,
+        listingId,
+        requestedQuantity,
+        unit,
+        idempotencyKey: crypto.randomUUID(),
+        confirmed: true,
+      }),
+    onSuccess: async (result) => {
+      setAgentRun(result.run);
+      setFeedback(
+        `Reservation request created with status ${result.status}. The donor still has to approve or reject independently.`,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['reservations'] }),
+        queryClient.invalidateQueries({ queryKey: ['matches'] }),
+        queryClient.invalidateQueries({ queryKey: ['listings'] }),
+      ]);
+    },
+    onError: (err) => {
+      setFeedback(err instanceof ApiClientError ? err.message : 'Unable to confirm the Agent plan');
+    },
+  });
+
   return (
     <div>
       <OrganizationProfileCard />
@@ -130,14 +187,87 @@ export function NgoBrowseDashboard() {
         aria-labelledby="agent-preview-heading"
         style={{ border: '1px dashed #a1a1aa', borderRadius: 8, padding: '1rem', marginBottom: '1.5rem' }}
       >
-        <h3 id="agent-preview-heading">Agent Preview</h3>
+        <h3 id="agent-preview-heading">Agent Preview &amp; Human Confirmation</h3>
         <p style={{ margin: '0.25rem 0', fontSize: '0.9rem' }}>
-          The in-app Agent will recommend surplus, inspect capacity, and prepare a split plan. Writes
-          will remain disabled until the Phase 10 backend confirmation contract is implemented.
+          The Agent discovers MCP tools at runtime, reviews eligible surplus, checks capacity, and prepares an
+          advisory split. No reservation is created until you explicitly click Confirm.
         </p>
-        <button type="button" aria-disabled="true" disabled>
-          Ask Agent (Phase 10)
+        <button
+          type="button"
+          onClick={() => agentRunMutation.mutate()}
+          disabled={agentRunMutation.isPending || agentConfirmMutation.isPending}
+        >
+          Ask Agent
         </button>
+        {agentRunMutation.isPending && <p>Agent is working through its bounded tool-calling loop...</p>}
+
+        {agentRun && (
+          <div style={{ marginTop: '1rem' }}>
+            <p style={{ margin: '0.25rem 0' }}>
+              Run status: <strong>{agentRun.status}</strong>
+            </p>
+
+            <details>
+              <summary>Show Agent tool trace</summary>
+              <ol style={{ fontSize: '0.85rem' }}>
+                {agentRun.toolCalls.map((call, index) => (
+                  <li key={`${call.toolName}-${index}`}>
+                    <strong>{call.toolName}</strong> — {call.resultSummary}
+                  </li>
+                ))}
+              </ol>
+            </details>
+
+            {agentRun.preview && (
+              <div style={{ marginTop: '0.75rem' }}>
+                <p role="alert" style={{ background: '#fef2f2', border: '1px solid #fca5a5', padding: '0.5rem', borderRadius: 6 }}>
+                  {agentRun.preview.warning}
+                </p>
+                <ul style={{ listStyle: 'none', padding: 0, display: 'grid', gap: '0.5rem' }}>
+                  {agentRun.preview.items.map((item) => (
+                    <li
+                      key={item.listingId}
+                      style={{ border: '1px solid #a1a1aa', borderRadius: 6, padding: '0.5rem' }}
+                    >
+                      <strong>{item.listingTitle}</strong> — {item.proposedQuantity} {item.unit}
+                      <div style={{ fontSize: '0.85rem' }}>
+                        Donor: {item.donorOrgName} • Available: {item.availableQuantity} {item.unit} • Deadline:{' '}
+                        {new Date(item.expiresAt).toLocaleString()}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const item = agentRun.preview?.items[0];
+                    if (!item) return;
+                    agentConfirmMutation.mutate({
+                      runId: agentRun.id,
+                      listingId: item.listingId,
+                      requestedQuantity: item.proposedQuantity,
+                      unit: item.unit,
+                    });
+                  }}
+                  disabled={
+                    agentConfirmMutation.isPending ||
+                    agentRun.status !== 'AWAITING_CONFIRMATION'
+                  }
+                >
+                  Confirm Reservation Request
+                </button>
+              </div>
+            )}
+
+            {agentRun.reservation && (
+              <p style={{ marginTop: '0.5rem' }}>
+                Reservation request created for <strong>{agentRun.reservation.listingTitle}</strong> with status{' '}
+                <strong>{agentRun.reservation.status}</strong>. The donor still has to approve or reject it
+                independently.
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       <section aria-labelledby="ngo-matches-heading" style={{ marginBottom: '1.5rem' }}>

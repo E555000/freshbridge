@@ -9,8 +9,10 @@ import type {
   StorageType,
 } from '@freshbridge/contracts';
 import type { AuthenticatedContext } from '../../middleware/auth.js';
+import type { ApiEnv } from '../../config/env.js';
 import { recordAuditEvent } from '../audit/audit.service.js';
 import { evaluateMatchCandidate } from '../matching/matching.engine.js';
+import { consumeConfirmationReference } from '../mcp/mcp-token.service.js';
 import { DomainError } from '../organizations/organizations.service.js';
 
 interface ReservationRow {
@@ -129,6 +131,10 @@ export function createReservationsService(pool: Pool) {
       auth: AuthenticatedContext,
       input: CreateReservation,
       idempotencyKey: string,
+      confirmation?: {
+        rawReference: string;
+        env: ApiEnv;
+      },
     ): Promise<{ reservation: Reservation; replayed: boolean }> {
       const org = auth.activeOrganization;
       if (!org) {
@@ -185,6 +191,18 @@ export function createReservationsService(pool: Pool) {
           const full = await fetchReservationById(client, existing.id);
           await client.query('COMMIT');
           return { reservation: mapReservationRow(full!, org.id), replayed: true };
+        }
+
+        if (confirmation) {
+          await consumeConfirmationReference(client, confirmation.env, {
+            rawReference: confirmation.rawReference,
+            userId: auth.user.id,
+            organizationId: org.id,
+            listingId: input.listingId,
+            requestedQuantity: input.requestedQuantity,
+            unit: input.unit,
+            expectedOperation: 'create_reservation_request',
+          });
         }
 
         // 2. Lock listing row FOR UPDATE to prevent concurrent over-allocation

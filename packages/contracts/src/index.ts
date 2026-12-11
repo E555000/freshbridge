@@ -575,5 +575,89 @@ export const TraceabilityEventSchema = z.object({
 });
 export type TraceabilityEvent = z.infer<typeof TraceabilityEventSchema>;
 
+export const AgentRunStatusSchema = z.enum([
+  'RUNNING',
+  'AWAITING_CONFIRMATION',
+  'COMPLETED',
+  'FAILED',
+]);
+export type AgentRunStatus = z.infer<typeof AgentRunStatusSchema>;
+
+export const AgentToolCallSchema = z.object({
+  toolName: z.string(),
+  arguments: z.record(z.string(), z.unknown()),
+  resultSummary: z.string(),
+  status: z.enum(['SUCCESS', 'ERROR']),
+  durationMs: z.number().int().nonnegative(),
+});
+export type AgentToolCall = z.infer<typeof AgentToolCallSchema>;
+
+export const AgentAllocationItemPreviewSchema = z.object({
+  listingId: z.string().uuid(),
+  listingTitle: z.string(),
+  donorOrgName: z.string(),
+  unit: QuantityUnitSchema,
+  proposedQuantity: z.number().positive(),
+  availableQuantity: z.number().positive(),
+  expiresAt: z.string(),
+});
+export type AgentAllocationItemPreview = z.infer<typeof AgentAllocationItemPreviewSchema>;
+
+export const AgentPlanPreviewSchema = z.object({
+  planId: z.string().uuid(),
+  recipientOrgId: z.string().uuid(),
+  recipientOrgName: z.string(),
+  items: z.array(AgentAllocationItemPreviewSchema).min(1),
+  requiresConfirmation: z.literal(true),
+  warning: z.string(),
+});
+export type AgentPlanPreview = z.infer<typeof AgentPlanPreviewSchema>;
+
+export const AgentRunResponseSchema = z.object({
+  id: z.string().uuid(),
+  status: AgentRunStatusSchema,
+  promptSummary: z.string(),
+  toolCalls: z.array(AgentToolCallSchema),
+  preview: AgentPlanPreviewSchema.nullable(),
+  reservation: ReservationSchema.nullable(),
+  createdAt: z.string(),
+  completedAt: z.string().nullable(),
+});
+export type AgentRunResponse = z.infer<typeof AgentRunResponseSchema>;
+
+export const StartAgentRunSchema = z.object({
+  prompt: z.string().trim().min(3).max(2000),
+});
+export type StartAgentRun = z.infer<typeof StartAgentRunSchema>;
+
+export const ConfirmAgentRunSchema = z
+  .object({
+    runId: z.string().uuid(),
+    listingId: z.string().uuid(),
+    requestedQuantity: z.number().positive(),
+    unit: QuantityUnitSchema,
+    idempotencyKey: z.string().trim().min(8).max(128),
+    confirmed: z.literal(true),
+  })
+  .superRefine((data, ctx) => {
+    if (!isValidQuantityForUnit(data.requestedQuantity, data.unit)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['requestedQuantity'],
+        message:
+          data.unit === 'UNIT'
+            ? 'UNIT quantity must be a positive integer'
+            : 'KG quantity must be positive with at most 3 decimal places',
+      });
+    }
+  });
+export type ConfirmAgentRun = z.infer<typeof ConfirmAgentRunSchema>;
+
+export const AgentReservationResultSchema = z.object({
+  run: AgentRunResponseSchema,
+  status: z.literal('PENDING_DONOR_DECISION'),
+});
+export type AgentReservationResult = z.infer<typeof AgentReservationResultSchema>;
+
 
 

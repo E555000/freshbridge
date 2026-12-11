@@ -16,6 +16,8 @@ import { createOrganizationsRouter } from './modules/organizations/organizations
 import { createReceiptsRouter } from './modules/receipts/receipts.routes.js';
 import { createReportsRouter } from './modules/reports/reports.routes.js';
 import { createMediaRouter } from './modules/media/media.routes.js';
+import { createMcpRouter } from './modules/mcp/mcp.routes.js';
+import { createAgentRouter } from './modules/agent/agent.routes.js';
 import { createHandoverRouter } from './modules/reservations/handover.routes.js';
 import { createReservationsRouter } from './modules/reservations/reservations.routes.js';
 import {
@@ -88,6 +90,8 @@ export function createApp({ checkDb, pool, env, jwtConfig, storage }: AppDepende
     app.use('/api/v1/reservations', createReservationsRouter({ pool, jwtConfig }));
     const objectStorage = storage ?? createObjectStorage(env);
     app.use('/api/v1/media', createMediaRouter({ pool, env, jwtConfig, storage: objectStorage }));
+    app.use('/api/v1/mcp', createMcpRouter({ pool, env, jwtConfig }));
+    app.use('/api/v1/agent', createAgentRouter({ pool, env, jwtConfig }));
     app.use('/api/v1/reports', createReportsRouter({ pool, jwtConfig }));
     app.use('/api/v1/audit', createAuditRouter({ pool, jwtConfig }));
   }

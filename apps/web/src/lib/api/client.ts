@@ -1,5 +1,9 @@
 import type {
   AdminReviewVerification,
+  AgentReservationResult,
+  AgentRunResponse,
+  ConfirmAgentRun,
+  StartAgentRun,
   ConfirmHandover,
   ConfirmReceipt,
   CreateListing,
@@ -130,5 +134,17 @@ export function createApiClient(apiFetch: ApiFetch) {
       apiFetch<{ url: string; expiresIn: number }>(
         `/api/v1/media/${mediaObjectId}/presigned-url${versionId ? `?versionId=${encodeURIComponent(versionId)}` : ''}`,
       ),
+
+    startAgentRun: (body: StartAgentRun) =>
+      apiFetch<AgentRunResponse>('/api/v1/agent/runs', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    getAgentRun: (runId: string) => apiFetch<AgentRunResponse>(`/api/v1/agent/runs/${runId}`),
+    confirmAgentRun: (body: ConfirmAgentRun) =>
+      apiFetch<AgentReservationResult>('/api/v1/agent/confirmations', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
   };
 }

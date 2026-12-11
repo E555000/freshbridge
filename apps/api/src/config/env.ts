@@ -18,6 +18,7 @@ const EnvSchema = z.object({
   JWT_PREVIOUS_KEY_ID: z.string().optional(),
   JWT_PREVIOUS_PUBLIC_KEY_PATH: z.string().optional(),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().max(600).default(600),
+  JWT_AGENT_TTL_SECONDS: z.coerce.number().int().positive().max(600).default(180),
 
   REFRESH_TOKEN_IDLE_TTL_SECONDS: z.coerce.number().int().positive().default(1800),
   REFRESH_TOKEN_ABSOLUTE_TTL_SECONDS: z.coerce.number().int().positive().default(43200),
@@ -39,6 +40,17 @@ const EnvSchema = z.object({
   S3_STORAGE_MODE: z.enum(['memory', 'aws']).default('memory'),
   MEDIA_MAX_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
   S3_PRESIGN_TTL_SECONDS: z.coerce.number().int().positive().max(120).default(120),
+  MCP_TOKEN_HASH_PEPPER: z.string().default('freshbridge-dev-mcp-pepper'),
+  MCP_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(30 * 24 * 60 * 60),
+  MCP_CONFIRMATION_TTL_SECONDS: z.coerce.number().int().positive().default(180),
+  MCP_INTERNAL_URL: z.string().default('http://localhost:4000/mcp'),
+
+  LLM_PROVIDER: z.enum(['mock', 'openai-compatible']).default('mock'),
+  LLM_MODEL: z.string().default('mock-model'),
+  LLM_API_KEY: z.string().optional(),
+  LLM_BASE_URL: z.string().optional(),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(15000),
+  AGENT_MAX_STEPS: z.coerce.number().int().positive().max(6).default(6),
 });
 
 export type ApiEnv = Omit<

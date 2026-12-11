@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM node:24.13.0-alpine AS builder
 WORKDIR /app
 
@@ -6,13 +7,15 @@ COPY packages/config/package.json packages/config/
 COPY packages/contracts/package.json packages/contracts/
 COPY apps/api/package.json apps/api/
 
-RUN npm ci --workspace=@freshbridge/config --workspace=@freshbridge/contracts --workspace=@freshbridge/api --include-workspace-root
+RUN --mount=type=cache,target=/root/.npm,id=phase11api-builder \
+    npm ci --workspace=@freshbridge/config --workspace=@freshbridge/contracts --workspace=@freshbridge/api --include-workspace-root
 
 COPY packages/config packages/config
 COPY packages/contracts packages/contracts
 COPY apps/api apps/api
 
-RUN npm run build --workspace=@freshbridge/config \
+RUN --mount=type=cache,target=/root/.npm,id=phase11api-clean \
+    npm run build --workspace=@freshbridge/config \
  && npm run build --workspace=@freshbridge/contracts \
  && npm run build --workspace=@freshbridge/api
 
@@ -25,8 +28,8 @@ COPY packages/config/package.json packages/config/
 COPY packages/contracts/package.json packages/contracts/
 COPY apps/api/package.json apps/api/
 
-RUN npm ci --omit=dev --workspace=@freshbridge/config --workspace=@freshbridge/contracts --workspace=@freshbridge/api --include-workspace-root \
- && npm cache clean --force
+RUN --mount=type=cache,target=/root/.npm,id=phase11api-runtime \
+    npm ci --omit=dev --workspace=@freshbridge/config --workspace=@freshbridge/contracts --workspace=@freshbridge/api --include-workspace-root
 
 COPY --from=builder /app/packages/config/dist packages/config/dist
 COPY --from=builder /app/packages/contracts/dist packages/contracts/dist
