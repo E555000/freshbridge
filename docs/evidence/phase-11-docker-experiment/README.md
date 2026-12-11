@@ -15,6 +15,11 @@
 
 ## Raw outputs
 
+**Note:** the raw `*.log` files are empty (0 bytes). BuildKit emits build
+progress on stderr, while the runner captured stdout only. Every measured
+value is fully recorded in `summary.json` and the table above, so this does
+not affect the validity of the experiment.
+
 - `B0-cold-build.log`
 - `B0-warm-build.log`
 - `B1-cold-build.log`
