@@ -6,7 +6,16 @@ the build stalls, which makes the measurements unusable.
 
 ## 1. Prepare the VPS (Ubuntu 22.04/24.04)
 
+The experiment runner (`scripts/measure-docker.mjs`) is a Node.js script, so
+the VPS needs both Docker Engine and Node.js 20+.
+
 ```bash
+# Node.js 22 LTS
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs
+node --version
+
+# Docker Engine from the official repository
 sudo apt-get update
 sudo apt-get install -y ca-certificates curl git
 sudo install -m 0755 -d /etc/apt/keyrings
