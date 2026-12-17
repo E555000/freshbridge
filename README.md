@@ -32,7 +32,7 @@ Browser ──► Nginx (only public ingress)
 
 ## Current status
 
-**Phases 0–11 are implemented and verified — all PASS.** See the full ledger with evidence links in [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+Phases 0–13 are implemented and verified, including the AWS deployment. Claude and Codex have both been connected to the MCP server. Phase 14 still needs the demo video and the team's own contribution entries. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) for evidence links.
 
 - repository scaffolding, health vertical slice, and live four-service Compose verification;
 - migrations, synthetic seeds, Argon2id login, RS256 access JWTs, refresh rotation and reuse detection;
@@ -46,7 +46,8 @@ Browser ──► Nginx (only public ingress)
 - **Phase 10** — in-app Agent with runtime `tools/list` discovery, a bounded result-dependent tool loop, a provider-neutral LLM adapter (mock and OpenAI-compatible), advisory plan preview, explicit human confirmation, a one-use plan-bound confirmation reference, and a short-lived delegated `reservation:create` JWT;
 - **Phase 11** — Docker hardening (non-root uid 1000, read-only root filesystems, CPU/memory limits, health checks, restart policies, PostgreSQL persistence) plus a measured B0/B1/B2 build experiment on linux/amd64.
 
-Phases 12–14 remain: AWS deployment, operations, interoperability, and final submission.
+- **Phase 12** — VPC, EC2, EBS, S3 and LabRole deployment with HTTPS on port 443, scripted from the AWS CLI;
+- **Phase 13** — operations report, snapshot restore, failure recovery, cost table and cleanup checklist.
 
 ## Requirements
 
@@ -98,6 +99,8 @@ All data is synthetic. The password for every seeded account is:
 ```text
 FreshBridge!Demo2026
 ```
+
+This password is for local development only. The AWS deployment replaces it with a random one.
 
 | Account | Email | Role |
 |---|---|---|
@@ -160,6 +163,117 @@ Measured on linux/amd64 (Docker 29.10.2), commit `43e56e8`:
 | B2 | Multi-stage + cache mounts | 14.44s | 0.77s | 285.64 MiB | 1000:1000 | healthy |
 
 The multi-stage variants (B1/B2) reduce image size by **37%** versus the single-stage baseline (B0) while keeping identical runtime hardening. Full raw data: [`docs/evidence/phase-11-docker-experiment/`](docs/evidence/phase-11-docker-experiment/README.md); VPS reproduction steps: [`docs/runbooks/phase-11-vps-experiment.md`](docs/runbooks/phase-11-vps-experiment.md).
+
+## AWS deployment (Phases 12–13)
+
+![AWS architecture](docs/architecture/aws-architecture.svg)
+
+One `t3.medium` EC2 instance in a public subnet runs the whole Compose stack. PostgreSQL files are on a separate EBS volume, listing media is in a private versioned S3 bucket, and the instance uses the pre-provisioned `LabInstanceProfile`. No access key is stored anywhere.
+
+**Prerequisites:** a started AWS Academy Learner Lab session (`us-east-1` or `us-west-2`), AWS CloudShell, and an SSH key pair whose private key stays on your computer.
+
+1. In CloudShell, upload this repository with your public key saved as `freshbridge.pub`, then create the resources:
+
+   ```bash
+   cd infra/aws
+   export ADMIN_CIDR=<your-public-ip>/32 SSH_PUBLIC_KEY=../../freshbridge.pub
+   ./provision.sh all        # network, security group, bucket, instance, data volume
+   ./provision.sh summary    # resource IDs and the public IP
+   ```
+
+2. Copy the repository to the instance and prepare it once. This installs Docker, formats the data volume only if it is empty, mounts it by UUID and downloads the model:
+
+   ```bash
+   sudo infra/server/bootstrap.sh <data-volume-id>
+   ```
+
+3. Build and start everything. All secrets are generated on the server in `/opt/freshbridge/app.env`, readable by root only:
+
+   ```bash
+   sudo S3_BUCKET=<bucket> infra/server/deploy.sh
+   ```
+
+4. Open the printed address, for example `https://203-0-113-10.sslip.io`. The public demo password from this README does **not** work there. Read the generated one with `sudo grep DEMO_PASSWORD /opt/freshbridge/app.env`.
+
+**After a stop/start the public IP changes, and the server adapts by itself.** `freshbridge.service` runs at boot and `freshbridge-endpoint.timer` runs every two minutes: they derive the new `<ip>.sslip.io` name, get a Let's Encrypt certificate and restart what depends on it. At the start of every lab session run this in CloudShell; it starts the server and prints the new links:
+
+```bash
+./start-demo.sh
+```
+
+The SSH rule allows one `/32`. If your own IP changes, run `./start-demo.sh <your-ip>/32`, or use `./connect.sh`, which needs no SSH.
+
+### Operations
+
+| Command | Where | What it does |
+|---|---|---|
+| `infra/aws/start-demo.sh` | CloudShell | Starts the server if needed and prints the current address |
+| `infra/aws/connect.sh` | CloudShell | Shell on the server through Session Manager, without SSH |
+| `infra/aws/show.sh <view>` | CloudShell | Short read-only views that print the real AWS CLI command first |
+| `sudo fb <view>` | EC2 | The same idea for the server; run `sudo fb` for the list |
+| `infra/aws/ops-report.sh` | CloudShell | Read-only report: EC2 status, volumes, snapshots, CloudWatch CPU, S3 versions |
+| `infra/aws/backup-restore.sh snapshot` | CloudShell | Snapshot of the data volume |
+| `infra/aws/backup-restore.sh restore <snapshot-id>` | CloudShell | Restores to a new temporary volume |
+| `sudo infra/server/verify-restore.sh <volume-id>` | EC2 | Starts a throwaway PostgreSQL on the restored volume and compares records |
+| `infra/aws/backup-restore.sh detach` | CloudShell | Deletes the temporary volume only |
+| `sudo infra/server/evidence.sh <mode>` | EC2 | Repeats the T1–T8 checks: `workflow`, `stack`, `logs`, `persist`, `boot`, `storage`, `network`, `role`, `failure`, `mcp`, `agent` |
+
+**Before a live Agent demo:** the model runs on the instance CPU. A run takes about 4 to 6 minutes, and the first one after a boot is the slowest. Run `sudo fb agent` once before the demo to warm the model's prompt cache.
+
+### Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Site unreachable after a break | The lab session ended and stopped the instance. Start the lab, start the instance, and use the new IP |
+| Browser shows a certificate warning | `journalctl -u freshbridge -b`. Port 80 must be open for the ACME check |
+| `docker.service` does not start | The EBS volume is missing. Docker requires `/srv/freshbridge` on purpose, so PostgreSQL never starts on an empty folder |
+| `/health/ready` returns 503 | The API is up but PostgreSQL is not: `sudo docker logs freshbridge-db-1` |
+| Agent returns an error after about 4 minutes | The CPU is throttled. `./show.sh credits` must say `unlimited` |
+| `AccessDenied` from S3 | `aws sts get-caller-identity` on the instance must show `LabRole` |
+
+### Teardown
+
+```bash
+cd infra/aws
+./cleanup.sh             # dry run: lists every chargeable resource
+./cleanup.sh --execute   # deletes them after you type the project name; data is lost
+```
+
+## Connecting Claude and Codex to the MCP server
+
+The endpoint is `https://<ip-with-dashes>.sslip.io/mcp` (Streamable HTTP, port 443). Every request needs `Authorization: Bearer <token>`; a missing or wrong token returns `401`.
+
+Create a 7-day, read-only token on the server. It is written to a root-only file and not printed:
+
+```bash
+sudo infra/server/mcp-token.sh
+```
+
+**Claude:** Settings → Connectors → Add custom connector. Enter the full URL with `/mcp` and continue. Under **Sign-in method** choose **API key**, paste the token, and set **Send as** to **Authorization: Bearer** (Claude adds the word `Bearer`). Enable the connector in a chat with **+ → Connectors**, then ask: *"Find current surplus food for my NGO and propose a plan for 20 KG."*
+
+**Codex** (`~/.codex/config.toml`):
+
+```bash
+export FRESHBRIDGE_MCP_TOKEN="<token>"
+```
+
+```toml
+[mcp_servers.freshbridge]
+url = "https://<ip-with-dashes>.sslip.io/mcp"
+bearer_token_env_var = "FRESHBRIDGE_MCP_TOKEN"
+```
+
+Start Codex, run `/mcp` to list the tools, then ask it to use one. Because the address changes after a stop/start, update the URL in both clients.
+
+| Tool | Type | Scope | Main inputs |
+|---|---|---|---|
+| `search_listings` | read | `listings:read` | `unit`, `storageType`, `categoryId`, `serviceAreaId`, `page`, `pageSize` |
+| `get_match_recommendations` | read | `matches:read` | `listingId` |
+| `get_recipient_capacity` | read | `capacity:read` | none |
+| `propose_split_plan` | read | `allocations:propose` | `requestedQuantity`, `maxItems`, `listingId` |
+| `create_reservation_request` | write | `reservation:create` | `listingId`, `requestedQuantity`, `unit`, `confirmationReference`, `idempotencyKey` |
+
+Each token belongs to one user and organization, and the API checks scope and ownership on every call. The write tool also needs a one-use confirmation reference, which only exists after a person confirms a plan.
 
 ## JWT keys
 
@@ -251,6 +365,9 @@ The same key can be replaced with a new version, and previous versions remain re
 - Matching formula: [`docs/adr/ADR-002-Deterministic-Matching-Formula.md`](docs/adr/ADR-002-Deterministic-Matching-Formula.md)
 - Migration authority: [`docs/adr/ADR-003-Database-Migration-Execution.md`](docs/adr/ADR-003-Database-Migration-Execution.md)
 - Stack compatibility: [`docs/adr/ADR-004-Implementation-Stack-Compatibility.md`](docs/adr/ADR-004-Implementation-Stack-Compatibility.md)
+- Research decisions: [`docs/research/DESIGN_DECISIONS.md`](docs/research/DESIGN_DECISIONS.md)
+- AWS test record (T1–T8): [`docs/test-results/phase-12-13-aws.md`](docs/test-results/phase-12-13-aws.md)
+- Cost and cleanup: [`docs/submission/COST_AND_CLEANUP.md`](docs/submission/COST_AND_CLEANUP.md)
 - REST contract: [`docs/openapi.yaml`](docs/openapi.yaml)
 - Phase test evidence: [`docs/test-results/`](docs/test-results/)
 - Phase runbooks: [`docs/runbooks/`](docs/runbooks/)
