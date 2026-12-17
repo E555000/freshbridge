@@ -2,7 +2,7 @@
 
 FreshBridge is a Business-to-Verified-NGO surplus food redistribution platform for the CSE363 Cloud Computing project.
 
-Repository: <https://github.com/Mustafa700aa/freshbridge>
+Repository: <https://github.com/E555000/freshbridge>
 
 This repository contains:
 
