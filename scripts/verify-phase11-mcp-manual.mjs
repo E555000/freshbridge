@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 const BASE_URL = process.env['BASE_URL'] ?? 'http://localhost';
-const PASSWORD = 'FreshBridge!Demo2026';
+const PASSWORD = process.env['DEMO_PASSWORD'] ?? 'FreshBridge!Demo2026';
 
 async function json(pathname, init = {}) {
   const res = await fetch(`${BASE_URL}${pathname}`, init);

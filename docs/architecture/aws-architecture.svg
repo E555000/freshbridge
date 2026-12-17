@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 960" font-family="Segoe UI, Arial, sans-serif" font-size="15" fill="#1f2933">
+  <title>FreshBridge AWS architecture as deployed on 17 December 2026</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#334e68"/></marker>
+    <style>
+      .b{fill:#fff;stroke:#829ab1;stroke-width:1.5}
+      .c{fill:#eaf4ee;stroke:#2f855a;stroke-width:1.5}
+      .s{fill:#fff6e5;stroke:#b7791f;stroke-width:1.5}
+      .l{stroke:#334e68;stroke-width:1.8;fill:none;marker-end:url(#a)}
+      .t{font-weight:600}
+      .m{font-size:13px;fill:#52606d}
+      .k{font-size:13px;fill:#243b53;font-weight:600}
+    </style>
+  </defs>
+  <rect width="1480" height="960" fill="#fff"/>
+
+  <!-- clients -->
+  <rect class="b" x="20" y="130" width="210" height="86" rx="6"/>
+  <text class="t" x="36" y="158">Web browser</text><text class="m" x="36" y="180">Business, NGO, Admin</text><text class="m" x="36" y="200">JWT (RS256) session</text>
+  <rect class="b" x="20" y="300" width="210" height="106" rx="6"/>
+  <text class="t" x="36" y="328">External MCP clients</text><text class="m" x="36" y="350">Claude custom connector</text><text class="m" x="36" y="370">Codex CLI</text><text class="m" x="36" y="390">Bearer token header</text>
+  <rect class="b" x="20" y="490" width="210" height="66" rx="6"/>
+  <text class="t" x="36" y="518">Team workstation</text><text class="m" x="36" y="540">SSH from one /32 only</text>
+  <rect class="b" x="20" y="640" width="210" height="86" rx="6"/>
+  <text class="t" x="36" y="668">AWS CloudShell</text><text class="m" x="36" y="690">infra/aws/*.sh (AWS CLI)</text><text class="m" x="36" y="710">temporary credentials</text>
+
+  <!-- region / vpc -->
+  <rect x="270" y="20" width="1190" height="920" rx="8" fill="#fbfcfd" stroke="#9fb3c8" stroke-dasharray="7 5"/>
+  <text class="t" x="288" y="46">AWS Region us-east-1 (AWS Academy Learner Lab)</text>
+  <rect x="290" y="62" width="860" height="858" rx="8" fill="#f4f8fb" stroke="#486581" stroke-width="1.5"/>
+  <text class="t" x="308" y="88">VPC freshbridge-vpc 10.20.0.0/16</text>
+  <rect class="b" x="308" y="104" width="190" height="44" rx="6"/>
+  <text class="t" x="322" y="131">Internet Gateway</text>
+
+  <!-- public subnet -->
+  <rect x="308" y="166" width="826" height="600" rx="8" fill="#eef7f1" stroke="#2f855a" stroke-width="1.5"/>
+  <text class="t" x="324" y="192">Public subnet 10.20.1.0/24, us-east-1a</text><text class="m" x="640" y="192">route 0.0.0.0/0 to the Internet Gateway</text>
+  <rect x="326" y="206" width="790" height="542" rx="8" fill="#fff" stroke="#c05621" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <text class="t" x="342" y="230" fill="#9c4221">Security group freshbridge-app-sg</text><text class="m" x="600" y="230">443, 80 from anywhere | 22 from the team /32 | no DB, API or MCP port</text>
+  <rect x="344" y="244" width="754" height="488" rx="8" fill="#fafcff" stroke="#486581"/>
+  <text class="t" x="360" y="268">EC2 t3.medium, Ubuntu 24.04, Docker Compose</text><text class="m" x="720" y="268">LabInstanceProfile, IMDSv2 required</text>
+
+  <rect class="c" x="366" y="290" width="200" height="104" rx="6"/>
+  <text class="t" x="382" y="316">nginx</text><text class="m" x="382" y="338">TLS on 443, React files</text><text class="m" x="382" y="358">80: redirect and ACME</text><text class="m" x="382" y="378">only published ports</text>
+  <rect class="c" x="640" y="290" width="216" height="104" rx="6"/>
+  <text class="t" x="656" y="316">api (Express)</text><text class="m" x="656" y="338">rules, auth, in-app Agent</text><text class="m" x="656" y="358">port 3000, not published</text><text class="k" x="656" y="380">checks JWT and roles</text>
+  <rect class="c" x="640" y="470" width="216" height="104" rx="6"/>
+  <text class="t" x="656" y="496">mcp (Streamable HTTP)</text><text class="m" x="656" y="518">5 tools, calls the API only</text><text class="m" x="656" y="538">port 4000, not published</text><text class="k" x="656" y="560">needs a bearer token</text>
+  <rect class="c" x="920" y="470" width="160" height="104" rx="6"/>
+  <text class="t" x="934" y="496">llm (llama.cpp)</text><text class="m" x="934" y="518">Qwen3-1.7B, CPU</text><text class="m" x="934" y="538">llm_net, internal</text><text class="m" x="934" y="558">no internet route</text>
+  <rect class="c" x="920" y="290" width="160" height="104" rx="6"/>
+  <text class="t" x="934" y="316">db (PostgreSQL 18)</text><text class="m" x="934" y="338">db_net, internal</text><text class="m" x="934" y="358">port 5432,</text><text class="m" x="934" y="376">not published</text>
+  <text class="m" x="366" y="624">Compose networks: edge (nginx, api, mcp), db_net (api, db), llm_net (api, llm)</text>
+  <rect class="s" x="366" y="642" width="250" height="72" rx="6"/><text class="t" x="382" y="668">Root volume, gp3 20 GiB</text><text class="m" x="382" y="690">OS, images, model, certificates</text>
+  <rect class="s" x="810" y="642" width="270" height="72" rx="6"/><text class="t" x="826" y="668">EBS data volume, gp3 10 GiB</text><text class="m" x="826" y="690">/srv/freshbridge, mounted by UUID</text>
+
+  <!-- private subnet -->
+  <rect x="308" y="784" width="826" height="118" rx="8" fill="#f7f1f1" stroke="#9b6a6a" stroke-width="1.5"/>
+  <text class="t" x="324" y="812">Private subnet 10.20.2.0/24, us-east-1a</text><text class="m" x="324" y="838">Local route only: no Internet Gateway route and no NAT Gateway.</text><text class="m" x="324" y="860">Created and documented for a future internal tier. Nothing runs here today.</text>
+
+  <!-- managed services -->
+  <rect class="s" x="1180" y="244" width="260" height="126" rx="6"/>
+  <text class="t" x="1196" y="270">S3 bucket freshbridge-media</text><text class="m" x="1196" y="294">Block Public Access on</text><text class="m" x="1196" y="314">versioning on, SSE-S3</text><text class="m" x="1196" y="334">presigned URLs: 120 seconds</text><text class="k" x="1196" y="356">api reads and writes media</text>
+  <rect class="b" x="1180" y="440" width="260" height="92" rx="6"/>
+  <text class="t" x="1196" y="466">IAM LabRole</text><text class="m" x="1196" y="488">temporary credentials through</text><text class="m" x="1196" y="508">instance metadata, no access keys</text>
+  <rect class="s" x="1180" y="642" width="260" height="72" rx="6"/>
+  <text class="t" x="1196" y="668">EBS snapshot</text><text class="m" x="1196" y="690">restore tested on a new volume</text>
+  <rect class="b" x="1180" y="784" width="260" height="72" rx="6"/>
+  <text class="t" x="1196" y="810">CloudWatch</text><text class="m" x="1196" y="832">EC2 CPU and CPU credits</text>
+  <rect class="b" x="20" y="20" width="210" height="84" rx="6"/>
+  <text class="t" x="36" y="46">Let's Encrypt, sslip.io</text><text class="m" x="36" y="68">certificate for the current</text><text class="m" x="36" y="88">public IP, checked at boot</text>
+
+  <!-- flows -->
+  <path class="l" d="M230 173 H256 V320 H366"/><text class="k" x="126" y="240">HTTPS 443</text>
+  <path class="l" d="M230 353 H366"/><text class="k" x="236" y="345">443 /mcp</text>
+  <path class="l" d="M230 523 H344"/><text class="k" x="236" y="515">SSH 22</text>
+  <path class="l" d="M566 342 H640"/><text class="k" x="580" y="334">/api</text>
+  <path class="l" d="M520 394 V522 H640"/><text class="k" x="530" y="512">/mcp</text>
+  <path class="l" d="M856 342 H920"/><text class="k" x="868" y="334">SQL</text>
+  <path class="l" d="M700 394 V470"/><text class="k" x="612" y="438">Agent calls</text>
+  <path class="l" d="M790 470 V394"/><text class="k" x="798" y="452">tool to API</text>
+  <path class="l" d="M856 380 H890 V522 H920"/><text class="k" x="896" y="440">chat with tools</text>
+  <path class="l" d="M1080 342 H1106 V620 H1000 V642"/>
+  <path class="l" d="M748 290 V278 H1140 V306 H1180"/>
+  <path class="l" d="M1180 486 H1098"/>
+  <path class="l" d="M1080 678 H1180"/>
+  <path class="l" d="M230 683 H262 V930 H1310 V856"/>
+</svg>

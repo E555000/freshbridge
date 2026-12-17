@@ -9,6 +9,7 @@ import { createListingsService, type SearchListingsFilters } from '../listings/l
 import { createMatchingService } from '../matching/matching.service.js';
 import { createOrganizationsService, DomainError } from '../organizations/organizations.service.js';
 import { createReservationsService } from '../reservations/reservations.service.js';
+import { buildSplitPlan } from './split-plan.js';
 import {
   issueMcpToken,
   createConfirmationReference,
@@ -247,9 +248,34 @@ export function createMcpRouter(deps: {
     };
 
     try {
+      // A model can invent a well-formed UUID. Say so explicitly instead of returning a misleading empty list.
+      const known = await deps.pool.query<{ category_ok: boolean; area_ok: boolean }>(
+        `SELECT ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM food_categories WHERE id = $1::uuid)) AS category_ok,
+                ($2::uuid IS NULL OR EXISTS (SELECT 1 FROM service_areas WHERE id = $2::uuid)) AS area_ok`,
+        [filters.categoryId ?? null, filters.serviceAreaId ?? null],
+      );
+      const unknown = [
+        known.rows[0]?.category_ok === false ? 'categoryId' : null,
+        known.rows[0]?.area_ok === false ? 'serviceAreaId' : null,
+      ].filter((field) => field !== null);
+      if (unknown.length > 0) {
+        throw new DomainError(
+          400,
+          'UNKNOWN_FILTER_ID',
+          `${unknown.join(' and ')} does not exist. Call search_listings again without ${unknown.join(' and ')}.`,
+        );
+      }
+
       const auth = principalToAuthContext(principal);
       const listings = await listingsService.listListings(auth, filters);
-      res.status(200).json({ listings });
+      const { page, pageSize } = parsed.data;
+      const offset = (page - 1) * pageSize;
+      res.status(200).json({
+        listings: listings.slice(offset, offset + pageSize),
+        page,
+        pageSize,
+        total: listings.length,
+      });
     } catch (err) {
       if (err instanceof DomainError) {
         res.status(err.status).json({ error: { code: err.code, message: err.message, requestId } });
@@ -358,58 +384,32 @@ export function createMcpRouter(deps: {
 
     try {
       const auth = principalToAuthContext(principal);
-      let candidates: Array<{
-        listingId: string;
-        recipientOrgId: string;
-        unit: 'KG' | 'UNIT';
-        availableQuantity: number;
-        recipientMaxCapacity: number | null;
-      }> = [];
-
-      if (org.orgType === 'NGO') {
-        const matches = await matchingService.getMatchesForNgo(auth);
-        candidates = matches.matches.slice(0, parsed.data.maxItems).map((m) => ({
-          listingId: m.listingId,
-          recipientOrgId: m.recipientOrgId,
-          unit: m.unit,
-          availableQuantity: m.availableQuantity,
-          recipientMaxCapacity: m.recipientMaxCapacity,
-        }));
-      } else {
-        if (!parsed.data.listingId) {
-          res.status(400).json({
-            error: {
-              code: 'VALIDATION_ERROR',
-              message: 'listingId is required for Business organizations',
-              requestId,
-            },
-          });
-          return;
-        }
-        const matches = await matchingService.getMatchesForListing(auth, parsed.data.listingId);
-        candidates = matches.matches.slice(0, parsed.data.maxItems).map((m) => ({
-          listingId: m.listingId,
-          recipientOrgId: m.recipientOrgId,
-          unit: m.unit,
-          availableQuantity: m.availableQuantity,
-          recipientMaxCapacity: m.recipientMaxCapacity,
-        }));
+      const { listingId, requestedQuantity, maxItems } = parsed.data;
+      if (org.orgType !== 'NGO' && !listingId) {
+        throw new DomainError(400, 'VALIDATION_ERROR', 'listingId is required for Business organizations');
+      }
+      const { matches } =
+        org.orgType === 'NGO'
+          ? await matchingService.getMatchesForNgo(auth)
+          : await matchingService.getMatchesForListing(auth, listingId!);
+      const eligible = matches.filter((match) => match.isEligible);
+      if (listingId && !eligible.some((match) => match.listingId === listingId)) {
+        throw new DomainError(
+          422,
+          'LISTING_NOT_ELIGIBLE',
+          'This listing is not eligible. Choose a listing returned by get_match_recommendations.',
+        );
       }
 
-      const requested = parsed.data.requestedQuantity;
-      const items = candidates.map((candidate) => {
-        const cap = candidate.recipientMaxCapacity ?? requested;
-        const proposed = Math.min(requested, candidate.availableQuantity, cap);
-        return {
-          listingId: candidate.listingId,
-          recipientOrgId: candidate.recipientOrgId,
-          unit: candidate.unit,
-          proposedQuantity: proposed > 0 ? proposed : 0,
-        };
+      const { plan, unallocatedQuantity } = buildSplitPlan(eligible, {
+        requestedQuantity,
+        maxItems,
+        preferredListingId: listingId,
       });
-
       res.status(200).json({
-        plan: items,
+        plan,
+        requestedQuantity,
+        unallocatedQuantity,
         advisory: true,
         note: 'Advisory allocation only; no hold or reservation write was performed',
       });

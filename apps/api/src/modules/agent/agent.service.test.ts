@@ -6,7 +6,7 @@ import { loadJwtKeyRing } from '../../infrastructure/jwt/keys.js';
 import type { JwtConfig } from '../../infrastructure/jwt/tokens.js';
 import type { AuthenticatedContext } from '../../middleware/auth.js';
 import { createAgentService } from './agent.service.js';
-import { MockLLMProvider } from './llm-provider.js';
+import { MockLLMProvider, type AgentAction, type AgentDecisionContext } from './llm-provider.js';
 import type { AgentMcpClient } from './mcp-client.js';
 
 const ORG_NGO = '10000000-0000-4000-8000-000000000003';
@@ -265,6 +265,54 @@ describe('Phase 10 — Agent orchestration and human-confirmed write', () => {
       'propose_split_plan',
     ]);
     expect(mcpClient.calledTools).not.toContain('create_reservation_request');
+  });
+
+  it('lets the model recover from a tool error and never re-runs an identical successful call', async () => {
+    const { pool } = createFakePool();
+    const mcpClient = createFakeMcpClient();
+    const callTool = mcpClient.callTool.bind(mcpClient);
+    mcpClient.callTool = async (toolName, args) => {
+      if (args['categoryId']) {
+        mcpClient.calledTools.push(toolName);
+        return { isError: true, content: [{ type: 'text', text: 'categoryId does not exist' }] };
+      }
+      return callTool(toolName, args);
+    };
+
+    const call = (toolName: string, args: Record<string, unknown>): AgentAction => ({
+      kind: 'call_tool',
+      toolName,
+      arguments: args,
+      reason: 'scripted',
+    });
+    const script = [
+      call('search_listings', { categoryId: '00000000-0000-0000-0000-000000000000' }),
+      call('search_listings', {}),
+      call('search_listings', {}),
+      call('propose_split_plan', { requestedQuantity: 10 }),
+    ];
+    const seen: AgentDecisionContext[] = [];
+    const service = createAgentService({
+      pool,
+      env,
+      jwtConfig,
+      mcpClientFactory: () => mcpClient,
+      llmProvider: {
+        name: 'scripted',
+        decideNextAction: async (context) => {
+          seen.push({ ...context, history: [...context.history] });
+          return script[context.step]!;
+        },
+      },
+    });
+
+    const run = await service.startRun(auth, { prompt: 'Find suitable surplus.' });
+
+    expect(run.status).toBe('AWAITING_CONFIRMATION');
+    expect(run.toolCalls.map((step) => step.status)).toEqual(['ERROR', 'SUCCESS', 'ERROR', 'SUCCESS']);
+    expect(mcpClient.calledTools).toEqual(['search_listings', 'search_listings', 'propose_split_plan']);
+    expect(JSON.stringify(seen[1]!.history)).toContain('categoryId does not exist');
+    expect(JSON.stringify(seen[3]!.history)).toContain('already succeeded');
   });
 
   it('creates the reservation request only after explicit human confirmation', async () => {

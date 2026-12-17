@@ -7,7 +7,7 @@ import { startExpiryWorker } from './workers/expiry.js';
 
 async function main() {
   const env = loadEnv();
-  const pool = createPool(env.DATABASE_URL);
+  const pool = createPool(env.DATABASE_URL, (err) => logger.error({ err }, 'Idle database connection lost'));
   const keyRing = await loadJwtKeyRing(env);
 
   const app = createApp({

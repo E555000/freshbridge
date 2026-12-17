@@ -126,12 +126,21 @@ export function createMcpApp(options: McpAppOptions = {}): express.Express {
       'search_listings',
       {
         title: 'Search active listings',
-        description: 'Search active eligible listings with bounded filters and pagination.',
+        description:
+          'Search active surplus food listings. Every filter is optional; call it with no filters to see everything available.',
         inputSchema: {
-          categoryId: z.string().uuid().optional(),
-          serviceAreaId: z.string().uuid().optional(),
-          unit: z.enum(['KG', 'UNIT']).optional(),
-          storageType: z.enum(['AMBIENT', 'CHILLED', 'FROZEN']).optional(),
+          unit: z.enum(['KG', 'UNIT']).optional().describe('Only listings measured in this unit'),
+          storageType: z.enum(['AMBIENT', 'CHILLED', 'FROZEN']).optional().describe('Only listings with this storage type'),
+          categoryId: z
+            .string()
+            .uuid()
+            .optional()
+            .describe('Omit unless an earlier result returned this exact categoryId'),
+          serviceAreaId: z
+            .string()
+            .uuid()
+            .optional()
+            .describe('Omit unless an earlier result returned this exact serviceAreaId'),
           page: z.coerce.number().int().min(1).default(1),
           pageSize: z.coerce.number().int().min(1).max(50).default(20),
         },
@@ -151,9 +160,10 @@ export function createMcpApp(options: McpAppOptions = {}): express.Express {
       'get_match_recommendations',
       {
         title: 'Get match recommendations',
-        description: 'Return eligibility results, deterministic scores, and exclusion reasons.',
+        description:
+          'Return eligibility, deterministic scores and exclusion reasons for one listing, or for all listings when listingId is omitted.',
         inputSchema: {
-          listingId: z.string().uuid().optional(),
+          listingId: z.string().uuid().optional().describe('The id of a listing returned by search_listings'),
         },
         annotations: {
           title: 'Match recommendations',
@@ -189,11 +199,11 @@ export function createMcpApp(options: McpAppOptions = {}): express.Express {
       'propose_split_plan',
       {
         title: 'Propose advisory split plan',
-        description: 'Generate an advisory split plan. This tool never writes or holds inventory.',
+        description: 'Split one requested quantity across eligible listings of the same category and unit. Advisory only: it never writes or holds inventory.',
         inputSchema: {
-          requestedQuantity: z.coerce.number().positive(),
-          maxItems: z.coerce.number().int().min(1).max(10).default(3),
-          listingId: z.string().uuid().optional(),
+          requestedQuantity: z.coerce.number().positive().describe('Total quantity the user asked for'),
+          maxItems: z.coerce.number().int().min(1).max(10).default(3).describe('Maximum number of listings in the plan'),
+          listingId: z.string().uuid().optional().describe('Listing to allocate from first, as returned by an earlier tool. Required for Business organizations'),
         },
         annotations: {
           title: 'Advisory split plan',

@@ -1,0 +1,73 @@
+# AWS override. Always used together with the base file:
+#   docker compose -f infra/compose.yaml -f infra/compose.aws.yaml --env-file /opt/freshbridge/app.env up -d
+# Adds: PostgreSQL on the mounted EBS volume, HTTPS on 443, and the local LLM used by the in-app Agent.
+services:
+  db:
+    # Replaces the Docker named volume with the separate EBS volume (bind mount).
+    volumes: !override
+      - ${DATA_DIR:-/srv/freshbridge}/postgres:/var/lib/postgresql
+
+  api:
+    networks: !override
+      - edge
+      - db_net
+      - llm_net
+
+  nginx:
+    ports: !override
+      - "80:80"
+      - "443:443"
+    environment:
+      SERVER_NAME: ${SERVER_NAME:?SERVER_NAME is required}
+    volumes:
+      - ./nginx/aws.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ${TLS_DIR:-/opt/freshbridge/tls}:/etc/nginx/tls:ro
+      - ${ACME_DIR:-/opt/freshbridge/acme}:/var/www/acme:ro
+
+  # OpenAI-compatible endpoint for the in-app Agent. No published port: only the API can reach it.
+  llm:
+    image: ${LLM_IMAGE:-ghcr.io/ggml-org/llama.cpp:server@sha256:bb30a85b3f1963cb1b731c0dc989a6762a5e9cfbb19005796aa0ee9cd8e01ba1}
+    restart: unless-stopped
+    command:
+      - --model
+      - /models/${LLM_MODEL_FILE:-Qwen3-1.7B-Q8_0.gguf}
+      - --alias
+      - ${LLM_MODEL:-qwen3-1.7b}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+      - --ctx-size
+      - "8192"
+      - --parallel
+      - "1"
+      - --threads
+      - "2"
+      - --no-webui
+      # Qwen3 answers directly instead of writing a long reasoning block first (too slow on 2 vCPUs).
+      - --reasoning-budget
+      - "0"
+    environment:
+      LLAMA_API_KEY: ${LLM_API_KEY:?LLM_API_KEY is required}
+    volumes:
+      - ${MODEL_DIR:-/opt/freshbridge/models}:/models:ro
+    mem_limit: 2600m
+    cpus: "1.8"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 5
+    networks:
+      - llm_net
+
+networks:
+  llm_net:
+    driver: bridge
+    internal: true
