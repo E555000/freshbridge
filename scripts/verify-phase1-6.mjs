@@ -11,7 +11,7 @@
  */
 
 const BASE_URL = process.env['BASE_URL'] ?? 'http://localhost';
-const PASSWORD = 'FreshBridge!Demo2026';
+const PASSWORD = process.env['DEMO_PASSWORD'] ?? 'FreshBridge!Demo2026';
 const results = [];
 
 function record(step, detail) {

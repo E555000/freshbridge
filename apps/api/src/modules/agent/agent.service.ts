@@ -53,7 +53,7 @@ function asArray(value: unknown): unknown[] {
 }
 
 function findStep(history: AgentStep[], toolName: string): AgentStep | undefined {
-  return history.find((step) => step.toolName === toolName);
+  return history.find((step) => step.toolName === toolName && step.status === 'SUCCESS');
 }
 
 function findListingInfo(history: AgentStep[], listingId: string): Record<string, unknown> | null {
@@ -208,9 +208,9 @@ export function createAgentService(deps: {
       `UPDATE ai_agent_runs
        SET steps_json = $2,
            preview_json = $3,
-           status = $4,
+           status = $4::varchar,
            tool_calls_count = $5,
-           completed_at = CASE WHEN $4 IN ('COMPLETED', 'FAILED') THEN NOW() ELSE completed_at END
+           completed_at = CASE WHEN $4::varchar IN ('COMPLETED', 'FAILED') THEN NOW() ELSE completed_at END
        WHERE id = $1`,
       [runId, JSON.stringify(toolCalls), preview ? JSON.stringify(preview) : null, status, toolCalls.length],
     );
@@ -333,8 +333,41 @@ export function createAgentService(deps: {
               );
             }
 
+            const signature = JSON.stringify([action.toolName, action.arguments]);
+            const repeated = history.some(
+              (entry) =>
+                entry.status === 'SUCCESS' && JSON.stringify([entry.toolName, entry.arguments]) === signature,
+            );
+            if (repeated) {
+              // A small model can get stuck on one call. Tell it so, instead of spending the step limit on identical reads.
+              history.push({
+                toolName: action.toolName,
+                arguments: action.arguments,
+                result: {
+                  error: 'This exact call already succeeded and its result is listed above. Choose a different next action.',
+                },
+                summary: `Skipped a repeated call (${action.toolName})`,
+                status: 'ERROR',
+                durationMs: 0,
+              });
+              continue;
+            }
+
             const startedAt = Date.now();
             const result = await mcpClient.callTool(action.toolName, action.arguments);
+            if (asRecord(result)?.['isError'] === true) {
+              // Let the model read the tool error and correct itself within the bounded step limit.
+              history.push({
+                toolName: action.toolName,
+                arguments: action.arguments,
+                result,
+                summary: `Tool returned an error (${action.toolName})`,
+                status: 'ERROR',
+                durationMs: Date.now() - startedAt,
+              });
+              await persistRunTrace(runId, history, 'RUNNING', null);
+              continue;
+            }
             history.push({
               toolName: action.toolName,
               arguments: action.arguments,
