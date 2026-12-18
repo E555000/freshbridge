@@ -6,6 +6,11 @@ import { ApiClientError, useAuth } from '../../lib/auth/authContext.js';
 import { OrganizationProfileCard } from '../organizations/OrganizationProfileCard.js';
 import { ImpactSummaryCard } from '../reports/ImpactSummaryCard.js';
 
+// Same limits as the API contract (AgentRunRequest.prompt).
+const AGENT_PROMPT_MIN_LENGTH = 3;
+const AGENT_PROMPT_MAX_LENGTH = 2000;
+const DEFAULT_AGENT_PROMPT = 'Find 20 KG of fresh produce for my NGO and propose a plan.';
+
 export function NgoBrowseDashboard() {
   const { apiFetch } = useAuth();
   const api = createApiClient(apiFetch);
@@ -16,6 +21,8 @@ export function NgoBrowseDashboard() {
   >({});
   const [feedback, setFeedback] = useState<string | null>(null);
   const [agentRun, setAgentRun] = useState<AgentRunResponse | null>(null);
+  const [agentPrompt, setAgentPrompt] = useState(DEFAULT_AGENT_PROMPT);
+  const trimmedAgentPrompt = agentPrompt.trim();
 
   const capabilitiesQuery = useQuery({
     queryKey: ['organizations', 'me', 'capabilities'],
@@ -86,10 +93,7 @@ export function NgoBrowseDashboard() {
 
   const agentRunMutation = useMutation({
     mutationFn: () =>
-      api.startAgentRun({
-        prompt:
-          'Find suitable current surplus for this authenticated NGO, show why the top candidates fit, check the NGO unit capacity, propose a split, and prepare a reservation request.',
-      }),
+      api.startAgentRun({ prompt: trimmedAgentPrompt }),
     onSuccess: (run) => {
       setAgentRun(run);
       setFeedback(
@@ -192,10 +196,30 @@ export function NgoBrowseDashboard() {
           The Agent discovers MCP tools at runtime, reviews eligible surplus, checks capacity, and prepares an
           advisory split. No reservation is created until you explicitly click Confirm.
         </p>
+        <label htmlFor="agent-prompt" style={{ display: 'block', fontWeight: 600, margin: '0.75rem 0 0.25rem' }}>
+          Your request
+        </label>
+        <textarea
+          id="agent-prompt"
+          value={agentPrompt}
+          onChange={(event) => setAgentPrompt(event.target.value)}
+          maxLength={AGENT_PROMPT_MAX_LENGTH}
+          rows={3}
+          disabled={agentRunMutation.isPending}
+          style={{ width: '100%', boxSizing: 'border-box', font: 'inherit', padding: '0.5rem' }}
+        />
+        <p style={{ margin: '0.25rem 0 0.5rem', fontSize: '0.85rem', color: '#52525b' }}>
+          For example: “Find 50 units of bread for my NGO and propose a plan.” The Agent runs on a small model, so
+          one request can take several minutes.
+        </p>
         <button
           type="button"
           onClick={() => agentRunMutation.mutate()}
-          disabled={agentRunMutation.isPending || agentConfirmMutation.isPending}
+          disabled={
+            agentRunMutation.isPending ||
+            agentConfirmMutation.isPending ||
+            trimmedAgentPrompt.length < AGENT_PROMPT_MIN_LENGTH
+          }
         >
           Ask Agent
         </button>
